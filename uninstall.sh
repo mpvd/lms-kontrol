@@ -27,4 +27,8 @@ if [ "$purge" = 1 ]; then
   rm -rf "${config_home:?}/lms-kontrol" "${state_home:?}/lms-kontrol"
 fi
 if command -v kbuildsycoca6 >/dev/null; then kbuildsycoca6 >/dev/null 2>&1 || true; fi
-echo "lms-kontrol removed.$([ "$purge" = 1 ] && echo " Settings deleted too." || echo " Settings kept in $config_home/lms-kontrol (--purge removes them).")"
+if [ "$purge" = 1 ]; then
+  echo "lms-kontrol removed. Settings deleted too."
+else
+  echo "lms-kontrol removed. Settings kept in $config_home/lms-kontrol (--purge removes them)."
+fi

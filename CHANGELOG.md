@@ -15,6 +15,9 @@
 - Built-in tabs can be switched off in the settings; the KDE volume shortcuts can be switched on there too.
 - Folder icons for music folders and folders without their own picture (they had a play icon); "My Apps"
   shows its icon.
+- Fix: a click on the tray icon did not bring the window back after KWin had minimised it (Wayland tells a
+  program neither about that nor lets it un-minimise itself); the window is now shown afresh.
+- CI: shellcheck note SC2015 in uninstall.sh fixed; tests run offscreen.
 - "Home" tab with a house icon (was "Browse") and a "My Music" tab for the library, as in Squeezer.
 - Hiding to the tray minimises first, so KWin shows its minimise animation instead of the close effect.
 - Settings dialog: behaviour group with close to tray, start hidden, autostart at login and pinning to the

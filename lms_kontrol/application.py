@@ -43,6 +43,7 @@ class Application:
         self.osd = Osd()
         self.window = None
         self.tray = None
+        self._hiding = False
         self.activity = None
         self.mpris = None
         self._track_no = 0
@@ -147,32 +148,42 @@ class Application:
         self.qt.quit()
 
     def show_window(self) -> None:
+        """Bring the window up. Under Wayland a program never learns that KWin minimised (or restored) it, and it
+        cannot un-minimise itself; a window that is mapped but not active is therefore unmapped and shown again,
+        which always gives a fresh, normal window."""
         if not self.window:
             return
         self._hide_timer.stop()
-        if self.window.isMinimized():
-            self.window.showNormal()
-        self.window.show()
-        self.window.raise_()
-        self.window.activateWindow()
+        self._hiding = False
+        window = self.window
+        if window.isVisible() and (window.isMinimized() or not window.isActiveWindow()):
+            window.hide()
+        window.setWindowState(window.windowState() & ~Qt.WindowState.WindowMinimized)
+        window.show()
+        window.raise_()
+        window.activateWindow()
 
     def hide_to_tray(self) -> None:
         """Minimise first, then hide: KWin then plays its minimise animation instead of the close effect."""
         if not self.window or not self.window.isVisible():
             return
-        if self.window.isMinimized():
-            self.window.hide()
-            return
+        self._hiding = True
         self.window.showMinimized()
         self._hide_timer.start()
 
     def _finish_hide(self) -> None:
-        if self.window and self.window.isMinimized():
+        # not isMinimized(): under Wayland Qt's own idea of that state is not reliable
+        if self.window and self._hiding:
+            self._hiding = False
             self.window.hide()
             self.window.setWindowState(self.window.windowState() & ~Qt.WindowState.WindowMinimized)
 
     def toggle_window(self) -> None:
-        if self.window and self.window.isVisible() and not self.window.isMinimized():
+        """Tray click: an active window goes to the tray, anything else (hidden, minimised, behind others) comes up."""
+        window = self.window
+        log.debug("tray toggle: visible=%s minimized=%s active=%s", window and window.isVisible(),
+                  window and window.isMinimized(), window and window.isActiveWindow())
+        if window and window.isVisible() and window.isActiveWindow() and not window.isMinimized():
             self.hide_to_tray()
         else:
             self.show_window()
