@@ -12,7 +12,7 @@ from PyQt6.QtWidgets import (QCheckBox, QComboBox, QDialog, QDialogButtonBox, QF
                              QVBoxLayout)
 
 from .. import config as config_module
-from .. import i18n, session
+from .. import i18n, session, shortcuts
 from ..i18n import tr
 from .icons import icon
 from ..net import Discovery, Rpc
@@ -80,6 +80,26 @@ class SetupDialog(QDialog):
         for code, name in i18n.available().items():
             self.language.addItem(name, code)
         self.language.setCurrentIndex(max(0, self.language.findData(cfg.language)))
+        self.volume_keys = QCheckBox(tr("Mouse wheel / extra keys control the LMS volume (KDE shortcuts)"),
+                                     toolTip=tr("Keys Launch7 and Launch8 (F16/F17, e.g. from input-remapper) run "
+                                                "media-volume: LMS volume while lms-kontrol is the active player, "
+                                                "else the system volume."))
+        self._volume_keys_before = None
+        if shortcuts.available():
+            self._volume_keys_before = shortcuts.enabled()
+            self.volume_keys.setChecked(self._volume_keys_before)
+        else:
+            self.volume_keys.setEnabled(False)
+        self.tab_boxes = {}
+        tabs_box = QGroupBox(tr("Tabs"))
+        tabs_layout = QHBoxLayout(tabs_box)
+        for name, label in (("favorites", tr("Favorites")), ("home", tr("Home")), ("music", tr("My Music")),
+                            ("playing", tr("Now playing"))):
+            box = QCheckBox(label, checked=name not in cfg.hidden)
+            box.toggled.connect(self._keep_one_tab)
+            self.tab_boxes[name] = box
+            tabs_layout.addWidget(box)
+        tabs_layout.addStretch()
         behaviour = QGroupBox(tr("Behaviour"))
         options = QFormLayout(behaviour)
         options.addRow(tr("Show in"), self.show_in)
@@ -88,6 +108,7 @@ class SetupDialog(QDialog):
         options.addRow(self.autostart)
         options.addRow(self.pin)
         options.addRow(self.osd)
+        options.addRow(self.volume_keys)
         options.addRow(tr("Volume step"), self.step)
         options.addRow(tr("Language"), self.language)
 
@@ -96,8 +117,9 @@ class SetupDialog(QDialog):
         layout.addWidget(server_box)
         layout.addWidget(player_box, 1)
         layout.addWidget(behaviour)
+        layout.addWidget(tabs_box)
         layout.addWidget(self.buttons)
-        self.resize(580, 720)
+        self.resize(600, 820)
 
         self.buttons.accepted.connect(self._accept)
         self.buttons.rejected.connect(self.reject)
@@ -105,6 +127,7 @@ class SetupDialog(QDialog):
         self.load.clicked.connect(self._load_players)
         self.servers.activated.connect(self._on_server_chosen)
         self.servers.lineEdit().editingFinished.connect(self._load_players)
+        self._keep_one_tab()
         self.show_in.currentIndexChanged.connect(self._update_show_in)
         self._update_show_in()
         self._discovery.found.connect(self._on_found)
@@ -180,6 +203,12 @@ class SetupDialog(QDialog):
     def _update_ok(self) -> None:
         self.buttons.button(QDialogButtonBox.StandardButton.Ok).setEnabled(self.players.currentItem() is not None)
 
+    def _keep_one_tab(self) -> None:
+        """At least one built-in tab stays: the last checked box cannot be switched off."""
+        checked = [box for box in self.tab_boxes.values() if box.isChecked()]
+        for box in self.tab_boxes.values():
+            box.setEnabled(not (len(checked) == 1 and box is checked[0]))
+
     def _update_show_in(self) -> None:
         mode = self.show_in.currentData()
         self.hidden.setEnabled(mode != "taskbar")
@@ -198,6 +227,10 @@ class SetupDialog(QDialog):
         cfg.player_id = player.get("playerid", "")
         cfg.player_name = player.get("name", "")
         cfg.show_in = self.show_in.currentData()
+        cfg.hidden_tabs = ",".join(name for name, box in self.tab_boxes.items() if not box.isChecked())
+        if self._volume_keys_before is not None and self.volume_keys.isChecked() != self._volume_keys_before:
+            if not shortcuts.set_enabled(self.volume_keys.isChecked()):
+                QMessageBox.warning(self, tr("lms-kontrol – Settings"), tr("The KDE shortcuts could not be changed."))
         cfg.close_to_tray = self.close_to_tray.isChecked()
         cfg.start_hidden = self.hidden.isChecked()
         if self.autostart.isChecked() != session.autostart_enabled():

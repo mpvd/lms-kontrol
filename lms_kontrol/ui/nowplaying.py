@@ -1,15 +1,16 @@
 # SPDX-FileCopyrightText: 2026 mpvd
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""The control bar (always visible) and the "Now playing" page with cover and queue."""
+"""The control bar (always visible) and the "Now playing" page: cover, volume knob, queue and seek bar."""
 
 from __future__ import annotations
 
 from PyQt6.QtCore import QSize, Qt, QTimer
 from PyQt6.QtGui import QAction, QPixmap
-from PyQt6.QtWidgets import (QHBoxLayout, QLabel, QListWidget, QListWidgetItem, QMenu, QSizePolicy, QSlider,
-                             QToolButton, QVBoxLayout, QWidget)
+from PyQt6.QtWidgets import (QCheckBox, QHBoxLayout, QLabel, QListWidget, QListWidgetItem, QMenu, QSizePolicy,
+                             QSlider, QStyle, QToolButton, QVBoxLayout, QWidget)
 
 from ..i18n import tr
+from .dial import VolumeDial
 from .icons import icon
 
 ROLE = Qt.ItemDataRole.UserRole
@@ -24,6 +25,17 @@ def _clock(seconds: float) -> str:
     seconds = int(max(0, seconds))
     return f"{seconds // 3600}:{seconds // 60 % 60:02d}:{seconds % 60:02d}" if seconds >= 3600 \
         else f"{seconds // 60}:{seconds % 60:02d}"
+
+
+class SeekSlider(QSlider):
+    """A slider that jumps to where it is clicked, instead of moving one page towards it."""
+
+    def mousePressEvent(self, event):
+        if event.button() == Qt.MouseButton.LeftButton and self.maximum() > self.minimum():
+            value = QStyle.sliderValueFromPosition(self.minimum(), self.maximum(), int(event.position().x()),
+                                                   max(1, self.width()))
+            self.setValue(value)
+        super().mousePressEvent(event)
 
 
 class ControlBar(QWidget):
@@ -117,42 +129,101 @@ class ControlBar(QWidget):
         self.update_view()
 
 
+SHUFFLE = {0: "Shuffle: off", 1: "Shuffle: songs", 2: "Shuffle: albums"}
+REPEAT = {0: "Repeat: off", 1: "Repeat: this song", 2: "Repeat: whole queue"}
+
+
 class NowPlaying(QWidget):
     COVER = 220
 
     def __init__(self, app, parent=None):
         super().__init__(parent)
         self.app = app
-        self.cover = QLabel(alignment=Qt.AlignmentFlag.AlignCenter, minimumSize=QSize(self.COVER, self.COVER))
+        self.cover = QLabel(alignment=Qt.AlignmentFlag.AlignCenter, minimumSize=QSize(160, 160))
         self.title = QLabel(alignment=Qt.AlignmentFlag.AlignCenter, wordWrap=True)
         self.details = QLabel(alignment=Qt.AlignmentFlag.AlignCenter, wordWrap=True)
-        self.time = QLabel(alignment=Qt.AlignmentFlag.AlignCenter)
-        self.time.setEnabled(False)
         for label in (self.title, self.details):
             label.setTextFormat(Qt.TextFormat.PlainText)
         font = self.title.font()
         font.setPointSizeF(font.pointSizeF() * 1.3)
         font.setBold(True)
         self.title.setFont(font)
+
+        # volume: knob, number, quieter / mute / louder (as in Squeezer)
+        self.dial = VolumeDial(toolTip=tr("Volume"))
+        self.dial_value = QLabel(alignment=Qt.AlignmentFlag.AlignCenter)
+        font = self.dial_value.font()
+        font.setPointSizeF(font.pointSizeF() * 1.4)
+        font.setBold(True)
+        self.dial_value.setFont(font)
+        self.quieter = QToolButton(icon=icon("audio-volume-low", "audio-volume-medium"), toolTip=tr("Quieter"),
+                                   autoRaise=True, iconSize=QSize(24, 24))
+        self.mute = QCheckBox(tr("Mute"))
+        self.louder = QToolButton(icon=icon("audio-volume-high"), toolTip=tr("Louder"), autoRaise=True,
+                                  iconSize=QSize(24, 24))
+        volume_buttons = QHBoxLayout()
+        volume_buttons.addStretch()
+        volume_buttons.addWidget(self.quieter)
+        volume_buttons.addSpacing(12)
+        volume_buttons.addWidget(self.mute)
+        volume_buttons.addSpacing(12)
+        volume_buttons.addWidget(self.louder)
+        volume_buttons.addStretch()
+
+        # queue with shuffle and repeat
+        self.shuffle = QToolButton(autoRaise=True, toolButtonStyle=Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
+        self.repeat = QToolButton(autoRaise=True, toolButtonStyle=Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
         self.queue = QListWidget()
         self.queue.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
-        queue_label = QLabel(tr("Queue"))
+        queue_header = QHBoxLayout()
+        queue_header.addWidget(QLabel(tr("Queue")))
+        queue_header.addStretch()
+        queue_header.addWidget(self.shuffle)
+        queue_header.addWidget(self.repeat)
+
+        # seek bar: elapsed time left, remaining time right
+        self.elapsed = QLabel(minimumWidth=48)
+        self.remaining = QLabel(minimumWidth=48, alignment=Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
+        self.seek = SeekSlider(Qt.Orientation.Horizontal, minimum=0, maximum=0, toolTip=tr("Jump to"))
+        seek_row = QHBoxLayout()
+        seek_row.addWidget(self.elapsed)
+        seek_row.addWidget(self.seek, 1)
+        seek_row.addWidget(self.remaining)
+
         left = QVBoxLayout()
         left.addWidget(self.cover)
         left.addWidget(self.title)
         left.addWidget(self.details)
-        left.addWidget(self.time)
+        left.addSpacing(8)
+        left.addWidget(self.dial, 0, Qt.AlignmentFlag.AlignHCenter)
+        left.addWidget(self.dial_value)
+        left.addLayout(volume_buttons)
         left.addStretch()
         right = QVBoxLayout()
-        right.addWidget(queue_label)
+        right.addLayout(queue_header)
         right.addWidget(self.queue, 1)
-        layout = QHBoxLayout(self)
-        layout.addLayout(left, 1)
-        layout.addLayout(right, 1)
+        top = QHBoxLayout()
+        top.addLayout(left, 1)
+        top.addLayout(right, 1)
+        layout = QVBoxLayout(self)
+        layout.addLayout(top, 1)
+        layout.addSpacing(6)
+        layout.addLayout(seek_row)
 
         self._cover_path = None
         self._clock = QTimer(self, interval=1000, timeout=self._tick)
         self._clock.start()
+        self._volume_timer = QTimer(self, singleShot=True, interval=120,
+                                    timeout=lambda: app.set_volume(self.dial.value()))
+        self.dial.moved.connect(self._on_dial)
+        self.dial.stepped.connect(self._step)
+        self.quieter.clicked.connect(lambda: self._step(-1))
+        self.louder.clicked.connect(lambda: self._step(1))
+        self.mute.clicked.connect(app.player.set_muted)
+        self.shuffle.clicked.connect(lambda: app.player.set_shuffle(app.player.shuffle + 1))
+        self.repeat.clicked.connect(lambda: app.player.set_repeat(app.player.repeat + 1))
+        self.seek.sliderMoved.connect(self._show_times)
+        self.seek.sliderReleased.connect(lambda: app.player.seek(self.seek.value()))
         self.queue.itemActivated.connect(lambda item: app.player.jump(self.queue.row(item)))
         self.queue.customContextMenuRequested.connect(self._queue_menu)
         app.player.changed.connect(self.update_view)
@@ -168,11 +239,42 @@ class NowPlaying(QWidget):
         super().hideEvent(event)
         self.app.player.want_queue = False
 
+    # --- volume ---------------------------------------------------------------------------------------------------
+    def _on_dial(self, value: int) -> None:
+        self.dial_value.setText(str(value))
+        self._volume_timer.start()
+
+    def _step(self, steps: int) -> None:
+        self._volume_timer.stop()
+        volume = self.app.player.change_volume(steps * self.app.config.volume_step)
+        self.dial.setValue(volume)
+        self.dial_value.setText(str(volume))
+
+    # --- view -----------------------------------------------------------------------------------------------------
     def update_view(self) -> None:
         player = self.app.player
         main, sub = player.headline()
         self.title.setText(main or tr("Not playing"))
         self.details.setText(sub)
+        if not self.dial.dragging() and not self._volume_timer.isActive():
+            self.dial.setValue(player.volume)
+            self.dial_value.setText(str(player.volume))
+        self.dial.setMuted(player.muted)
+        self.mute.setChecked(player.muted)
+        self.shuffle.setIcon(icon("media-playlist-shuffle", "media-random-tracks-amarok"))
+        self.shuffle.setText({1: tr("Songs"), 2: tr("Albums")}.get(player.shuffle, ""))
+        self.shuffle.setToolTip(tr(SHUFFLE[player.shuffle if player.shuffle in SHUFFLE else 0]))
+        repeat_icon = ("media-playlist-repeat-song", "media-repeat-single") if player.repeat == 1 \
+            else ("media-playlist-repeat", "media-repeat-all")
+        self.repeat.setIcon(icon(*repeat_icon))
+        self.repeat.setText({1: tr("Song"), 2: tr("All")}.get(player.repeat, ""))
+        self.repeat.setToolTip(tr(REPEAT[player.repeat if player.repeat in REPEAT else 0]))
+        for button, on, name in ((self.shuffle, player.shuffle, tr("Shuffle")), (self.repeat, player.repeat,
+                                                                                  tr("Repeat"))):
+            button.setCheckable(True)
+            button.setChecked(bool(on))
+            if button.icon().isNull():                 # no icon theme: never an empty button
+                button.setText(f"{name} {button.text()}".strip())
         self._tick()
         path = player.artwork(self.COVER * 2)
         if path != self._cover_path:
@@ -190,13 +292,24 @@ class NowPlaying(QWidget):
 
     def _tick(self) -> None:
         player = self.app.player
-        if player.duration > 0:
-            self.time.setText(f"{_clock(player.elapsed)} / {_clock(player.duration)}")
-        elif player.mode == "play" and player.remote:
-            self.time.setText(_clock(player.elapsed))
+        if self.seek.isSliderDown():
+            return
+        duration = int(player.duration)
+        self.seek.setEnabled(player.can_seek)
+        self.seek.setMaximum(max(0, duration))
+        self.seek.setValue(min(int(player.elapsed), duration) if duration else 0)
+        if duration > 0:
+            self._show_times(int(player.elapsed))
         else:
-            self.time.setText("")
+            playing = player.mode == "play" and player.remote
+            self.elapsed.setText(_clock(player.elapsed) if playing else "")
+            self.remaining.setText("")
 
+    def _show_times(self, position: int) -> None:
+        duration = int(self.app.player.duration)
+        position = min(position, duration)
+        self.elapsed.setText(_clock(position))
+        self.remaining.setText("-" + _clock(duration - position))
     def update_queue(self) -> None:
         self.queue.clear()
         for number, track in enumerate(self.app.player.queue, 1):

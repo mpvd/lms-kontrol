@@ -45,3 +45,6 @@ Actions whose `nextWindow` is `nowPlaying`, `parent`, `refresh` … are commands
 - Plasma's volume keys never reach MPRIS players, hence the `media-volume` script.
   `invokeShortcut increase_volume` on `/component/kmix` behaves exactly like the key (OSD, step, limit).
 - Favorites ids (`a1b2c3d4.5`) carry a hash of the list; use ids from the latest listing only.
+- Never test the KDE shortcut code with a plain `QDBusInterface("org.kde.kglobalaccel", …)` under
+  `dbus-run-session`: it D-Bus-activates a second kglobalaccel on the private bus, which shares the real
+  `kglobalshortcutsrc`. `shortcuts.available()` therefore only asks whether the service is already registered.

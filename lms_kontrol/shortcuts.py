@@ -28,8 +28,29 @@ def applications_dir() -> Path:
 
 
 def script_path() -> str:
+    """media-volume: on the PATH, else next to the package (installed copy, or extras/ in a source checkout)."""
     found = shutil.which("media-volume")
-    return found or str(Path.home() / ".local" / "bin" / "media-volume")
+    if found:
+        return found
+    here = Path(__file__).resolve().parent.parent
+    for candidate in (here / "media-volume", here / "extras" / "media-volume"):
+        if candidate.is_file() and os.access(candidate, os.X_OK):
+            return str(candidate)
+    return str(Path.home() / ".local" / "bin" / "media-volume")
+
+
+def available() -> bool:
+    """kglobalaccel runs already. Only asks the bus: a plain QDBusInterface would start (activate) the service."""
+    bus = QDBusConnection.sessionBus().interface()
+    if bus is None:
+        return False
+    reply = bus.isServiceRegistered("org.kde.kglobalaccel")
+    return bool(reply.value()) if reply.isValid() else False
+
+
+def enabled() -> bool:
+    """Our shortcut files exist (the keys themselves can be changed in System Settings → Shortcuts)."""
+    return all((applications_dir() / file_name).exists() for file_name, *_ in ENTRIES)
 
 
 def _strings(values: list[str]) -> QDBusArgument:
@@ -61,12 +82,12 @@ def _check(reply: QDBusMessage, what: str) -> bool:
     return True
 
 
-def main(register: bool) -> int:
-    QCoreApplication(sys.argv[:1])
+def set_enabled(register: bool) -> bool:
+    """Register (or remove) the two command shortcuts. Needs a running Qt application object."""
+    if not available():
+        print("KDE global shortcuts (kglobalaccel) are not running.", file=sys.stderr)
+        return False
     accel = _accel()
-    if not accel.isValid():
-        print("KDE global shortcuts (kglobalaccel) are not available.", file=sys.stderr)
-        return 1
     ok = True
     directory = applications_dir()
     for file_name, direction, key, label in ENTRIES:
@@ -85,5 +106,14 @@ def main(register: bool) -> int:
             desktop.unlink(missing_ok=True)
     if shutil.which("kbuildsycoca6"):
         subprocess.run(["kbuildsycoca6"], capture_output=True, check=False)
+    return ok
+
+
+def main(register: bool) -> int:
+    QCoreApplication(sys.argv[:1])
+    if not available():
+        print("KDE global shortcuts (kglobalaccel) are not available.", file=sys.stderr)
+        return 1
+    ok = set_enabled(register)
     print("KDE shortcuts " + ("set: Launch (7) → volume up, Launch (8) → volume down" if register else "removed"))
     return 0 if ok else 1

@@ -10,6 +10,11 @@
   sent the media keys to another player.
 - Own tabs and start page shortcuts for any folder or app (right click in Home).
 - Setting "Show in": tray and task bar, tray only (KWin window rule) or task bar only; replaces "tray".
+- Now playing: volume knob as in Squeezer (with quieter / mute / louder), shuffle and repeat, seek bar with
+  elapsed and remaining time; the queue is shorter.
+- Built-in tabs can be switched off in the settings; the KDE volume shortcuts can be switched on there too.
+- Folder icons for music folders and folders without their own picture (they had a play icon); "My Apps"
+  shows its icon.
 - "Home" tab with a house icon (was "Browse") and a "My Music" tab for the library, as in Squeezer.
 - Hiding to the tray minimises first, so KWin shows its minimise animation instead of the close effect.
 - Settings dialog: behaviour group with close to tray, start hidden, autostart at login and pinning to the

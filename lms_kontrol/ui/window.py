@@ -52,6 +52,8 @@ class MainWindow(QMainWindow):
         self.tabs.addTab(self.browser, icon("go-home", "user-home"), tr("Home"))
         self.tabs.addTab(self.my_music, icon("folder-music", "folder"), tr("My Music"))
         self.tabs.addTab(self.now, icon("media-playback-start"), tr("Now playing"))
+        self.builtin = {"favorites": self.favorites, "home": self.browser, "music": self.my_music,
+                        "playing": self.now}
         for spec in app.layout.tabs:
             self.add_custom_tab(spec)
         self.bar = ControlBar(app)
@@ -84,8 +86,19 @@ class MainWindow(QMainWindow):
         else:
             self.resize(760, 620)
         self.tabs.setCurrentIndex(int(settings.value("tab", 0) or 0))
+        self.apply_tab_visibility()
         self.update_players()
         self.update_state()
+
+    def apply_tab_visibility(self) -> None:
+        hidden = self.app.config.hidden
+        for name, widget in self.builtin.items():
+            self.tabs.setTabVisible(self.tabs.indexOf(widget), name not in hidden)
+        if not self.tabs.isTabVisible(self.tabs.currentIndex()):
+            for index in range(self.tabs.count()):
+                if self.tabs.isTabVisible(index):
+                    self.tabs.setCurrentIndex(index)
+                    break
 
     # --- own tabs -------------------------------------------------------------------------------------------------
     def browsers(self) -> list[Browser]:

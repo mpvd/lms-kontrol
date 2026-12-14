@@ -45,6 +45,8 @@ Beim ersten Start fragt ein Dialog nach Server und Player. Später: Zahnrad-Knop
 | An die Fensterleiste anheften | Starter in Plasmas Fensterleiste (vorher wird die Leisten-Konfiguration gesichert) |
 | Lautstärke und Sendername einblenden | Plasma-Bildschirmanzeige |
 | Lautstärke-Schritt | je Radraste bzw. `vol +`/`vol -` |
+| Mausrad/Zusatztasten steuern die LMS-Lautstärke | legt die unten beschriebenen KDE-Kurzbefehle an bzw. entfernt sie (wie `install.sh --shortcuts`) |
+| Reiter | eingebaute Reiter ein- oder ausblenden; mindestens einer bleibt |
 
 ## Bedienung
 
@@ -55,7 +57,7 @@ Beim ersten Start fragt ein Dialog nach Server und Player. Später: Zahnrad-Knop
 | Home | das Hauptmenü des Servers; Klick öffnet oder spielt; Rechtsklick: jetzt abspielen, als Nächstes, anhängen, zu Favoriten (auch direkt auf RadioBrowser-Suchergebnissen), mehr |
 | Meine Musik | direkt deine Bibliothek: Interpreten, Alben, Genres, Ordner, Wiedergabelisten … |
 | Eigene Reiter und Startseite | Rechtsklick auf einen Ordner oder eine App (z. B. *My Stations*): *Als eigenen Reiter öffnen* oder *Auf der Startseite anzeigen*. Reiter lassen sich verschieben, umbenennen und entfernen (Rechtsklick auf den Reiter); gespeichert in `~/.config/lms-kontrol/layout.json` |
-| Läuft | Cover, Zeit, Warteschlange (Doppelklick springt, Rechtsklick entfernt) |
+| Läuft | Cover, Lautstärke-Drehregler (ziehen, klicken oder scrollen; leiser / lautlos / lauter), Warteschlange mit Zufall (aus/Titel/Alben) und Wiederholen (aus/Titel/alle), Sprunglinie mit gespielter und restlicher Zeit; Doppelklick in der Warteschlange springt, Rechtsklick entfernt |
 | Fenster | <kbd>Leertaste</kbd> Abspielen/Pause, <kbd>Esc</kbd> zurück/verbergen, <kbd>Strg</kbd>+<kbd>Q</kbd> beenden |
 
 Kommandozeile: `lms-kontrol toggle|play|pause|stop|next|prev|status|show`, `lms-kontrol vol +3|-3|40`.
@@ -68,7 +70,7 @@ an den LMS, solange er spielt, an Audacious, solange das spielt.
 
 **Lautstärketasten** schickt Plasma immer an die Systemlautstärke. Für ein Rad, das dem aktiven Player folgt:
 
-1. `./install.sh --shortcuts` legt die Tasten *Launch (7)* und *Launch (8)* auf `media-volume up` / `down`
+1. Der Haken in den Einstellungen (oder `./install.sh --shortcuts`) legt die Tasten *Launch (7)* und *Launch (8)* auf `media-volume up` / `down`
    (sichtbar und änderbar in Systemeinstellungen → Kurzbefehle → Befehle).
 2. Das Rad z. B. mit [input-remapper](https://github.com/sezanzeb/input-remapper) auf **F16** (lauter) und
    **F17** (leiser) legen. Diese Tasten sind auf einem normalen Desktop frei (sie kommen als XF86Launch7/8 an).

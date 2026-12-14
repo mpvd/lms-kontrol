@@ -36,8 +36,13 @@ class Config:
     start_hidden: bool = False
     osd: bool = True
     language: str = "auto"
+    hidden_tabs: str = ""            # built-in tabs the user switched off: favorites, home, music, playing
     volume_step: int = 3
     path: Path | None = None
+
+    @property
+    def hidden(self) -> set[str]:
+        return {name.strip() for name in self.hidden_tabs.split(",") if name.strip() in BUILTIN_TABS}
 
     @property
     def tray(self) -> bool:
@@ -54,12 +59,13 @@ class Config:
 
 
 SHOW_IN = ("both", "tray", "taskbar")
+BUILTIN_TABS = ("favorites", "home", "music", "playing")
 
 # which [section] each setting lives in
 _SECTIONS = {
     "host": "server", "port": "server", "cli_port": "server", "user": "server",
     "player_id": "player", "player_name": "player",
-    "show_in": "ui", "close_to_tray": "ui", "start_hidden": "ui", "osd": "ui", "language": "ui",
+    "show_in": "ui", "close_to_tray": "ui", "start_hidden": "ui", "osd": "ui", "language": "ui", "hidden_tabs": "ui",
     "volume_step": "control",
 }
 

@@ -105,6 +105,8 @@ class Application:
             if old != (self.config.host, self.config.port, self.config.user, self.config.player_id):
                 self.connect_server()
             self._setup_tray()
+            if self.window:
+                self.window.apply_tab_visibility()
         self.apply_show_in()
         return True
 

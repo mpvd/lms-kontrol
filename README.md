@@ -47,6 +47,8 @@ On the first start a dialog asks for the server and the player. Later: the gear 
 | Pin to the task bar | adds or removes the launcher in Plasma's task manager (panel settings are backed up first) |
 | Show volume bubble and station name | Plasma's on-screen display |
 | Volume step | per wheel step or `vol +`/`vol -` |
+| Mouse wheel / extra keys control the LMS volume | registers the KDE shortcuts described below (same as `install.sh --shortcuts`) |
+| Tabs | switch the built-in tabs on or off; at least one stays |
 
 ## Usage
 
@@ -57,7 +59,7 @@ On the first start a dialog asks for the server and the player. Later: the gear 
 | Home tab | the server's home menu; click opens or plays; right click: play now, play next, add to queue, add to favorites (also for station folders, e.g. RadioBrowser results), more |
 | My Music tab | your library directly: artists, albums, genres, folders, playlists … |
 | Own tabs and start page | right click on a folder or app (e.g. *My Stations*): *Open as own tab* or *Show on start page*. Tabs can be dragged, renamed and removed (right click on the tab); saved in `~/.config/lms-kontrol/layout.json` |
-| Now playing tab | cover, time, queue (double-click jumps, right click removes) |
+| Now playing tab | cover, volume knob (drag, click or scroll; quieter / mute / louder), queue with shuffle (off/songs/albums) and repeat (off/song/queue), seek bar with elapsed and remaining time; double-click in the queue jumps, right click removes |
 | Window | <kbd>Space</kbd> play/pause, <kbd>Esc</kbd> back/hide, <kbd>Ctrl</kbd>+<kbd>Q</kbd> quit |
 
 ### Command line
@@ -78,7 +80,7 @@ control LMS while it plays, and for example Audacious while that plays.
 
 Plasma always sends **volume** keys to the system volume. For a wheel that follows the active player:
 
-1. `./install.sh --shortcuts` binds the keys *Launch (7)* and *Launch (8)* to `media-volume up` / `down`
+1. The settings checkbox (or `./install.sh --shortcuts`) binds the keys *Launch (7)* and *Launch (8)* to `media-volume up` / `down`
    (visible and changeable in System Settings → Shortcuts → Commands).
 2. Map your wheel to **F16** (up) and **F17** (down) with a tool like
    [input-remapper](https://github.com/sezanzeb/input-remapper). These keys are unused on a normal desktop

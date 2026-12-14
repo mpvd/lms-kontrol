@@ -122,6 +122,34 @@ class Player(QObject):
             return 0
 
     @property
+    def muted(self) -> bool:
+        """LMS reports the volume as a negative number while the player is muted."""
+        try:
+            return float(self.status.get("mixer volume", 0)) < 0
+        except (TypeError, ValueError):
+            return False
+
+    def _int(self, key: str) -> int:
+        try:
+            return int(float(self.status.get(key) or 0))
+        except (TypeError, ValueError):
+            return 0
+
+    @property
+    def shuffle(self) -> int:
+        """0 off, 1 songs, 2 albums."""
+        return self._int("playlist shuffle")
+
+    @property
+    def repeat(self) -> int:
+        """0 off, 1 this song, 2 whole queue."""
+        return self._int("playlist repeat")
+
+    @property
+    def can_seek(self) -> bool:
+        return self.duration > 0 and bool(self._int("can_seek") or not self.remote)
+
+    @property
     def remote(self) -> bool:
         return bool(int(self.status.get("remote", 0) or 0))
 
@@ -238,6 +266,28 @@ class Player(QObject):
         value = max(0, min(100, int(value)))
         self.status["mixer volume"] = value
         self.command(["mixer", "volume", str(value)], refresh=False)
+        self.changed.emit()
+
+    def set_muted(self, on: bool) -> None:
+        self.status["mixer volume"] = -self.volume if on else self.volume
+        self.command(["mixer", "muting", "1" if on else "0"])
+        self.changed.emit()
+
+    def set_shuffle(self, mode: int) -> None:
+        self.status["playlist shuffle"] = mode % 3
+        self.command(["playlist", "shuffle", str(mode % 3)])
+        self.changed.emit()
+
+    def set_repeat(self, mode: int) -> None:
+        self.status["playlist repeat"] = mode % 3
+        self.command(["playlist", "repeat", str(mode % 3)])
+        self.changed.emit()
+
+    def seek(self, seconds: float) -> None:
+        seconds = max(0.0, min(float(seconds), self.duration or float(seconds)))
+        self.status["time"] = seconds
+        self._status_time = time.monotonic()
+        self.command(["time", f"{seconds:.1f}"])
         self.changed.emit()
 
     def set_power(self, on: bool) -> None:

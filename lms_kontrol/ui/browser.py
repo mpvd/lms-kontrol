@@ -226,17 +226,26 @@ class Browser(QWidget):
         text = str(item.get("text") or item.get("name") or "")
         widget_item = QListWidgetItem(text)
         widget_item.setData(ROLE, item)
-        playable = item.get("type") in ("audio", "playlist") or item.get("goAction") == "play"
+        action = protocol.click_action(item, self.level.base if self.level else None)
         browsable = item.get("_shortcut") or item.get("isANode") or self._has_children(item.get("id")) \
             or item.get("hasitems") \
             or item.get("type") in ("link", "directory", "search") or protocol.needs_input(item)
-        if not protocol.click_action(item, self.level.base if self.level else None) and not browsable:
+        if not action and not browsable:
             widget_item.setFlags(widget_item.flags() & ~Qt.ItemFlag.ItemIsSelectable)
-        fallback = "media-playback-start" if playable else ("system-search" if protocol.needs_input(item)
-                                                             else "folder" if browsable else "")
+        if item.get("type") == "audio" or item.get("goAction") == "play":
+            fallback = "media-playback-start"
+        elif protocol.needs_input(item):
+            fallback = "system-search"
+        elif browsable or (action and protocol.is_listing(action)):
+            fallback = "folder"            # also music folders and albums: type "playlist", but a click opens them
+        elif item.get("type") == "playlist":
+            fallback = "media-playback-start"
+        else:
+            fallback = ""
         if fallback:
             widget_item.setIcon(icon(fallback))
-        picture = item.get("icon") or item.get("icon-id") or item.get("image")
+        window = item.get("window") if isinstance(item.get("window"), dict) else {}
+        picture = item.get("icon") or item.get("icon-id") or item.get("image") or window.get("icon-id")
         path = protocol.artwork_path(picture, ICON * 2) if picture else None
         if path:
             self.app.artwork.get(path, lambda pixmap, w=widget_item: self._set_icon(w, pixmap))
