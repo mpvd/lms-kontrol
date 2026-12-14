@@ -38,7 +38,7 @@ Beim ersten Start fragt ein Dialog nach Server und Player. Später: Zahnrad-Knop
 
 | Einstellung | Wirkung |
 |---|---|
-| Symbol im Systemabschnitt | Symbol mit Menü; ohne Symbol beendet das Schließen des Fensters das Programm |
+| Anzeigen in | *Systemabschnitt und Fensterleiste*, *Nur Systemabschnitt* (eine KWin-Fensterregel hält das Fenster aus der Fensterleiste; sie steht in den Systemeinstellungen unter Fensterregeln und verschwindet wieder, wenn du eine andere Wahl triffst) oder *Nur Fensterleiste* (kein Symbol, Schließen beendet das Programm) |
 | Fenster schließen: im Systemabschnitt weiterlaufen | sonst beendet der Schließen-Knopf das Programm |
 | Beim Start nur im Systemabschnitt | Start ohne Fenster (beim Autostart immer) |
 | Beim Anmelden automatisch starten | legt `~/.config/autostart/lms-kontrol.desktop` an bzw. entfernt sie |

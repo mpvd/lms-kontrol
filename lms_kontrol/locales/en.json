@@ -49,7 +49,6 @@
  "Choose the player to control:": "Choose the player to control:",
  "No players found.": "No players found.",
  "Cannot reach the server: {error}": "Cannot reach the server: {error}",
- "Show icon in system tray": "Show icon in system tray",
  "Start hidden in the tray": "Start hidden in the tray",
  "Closing the window keeps it running in the tray": "Closing the window keeps it running in the tray",
  "Start when I log in": "Start when I log in",
@@ -68,5 +67,10 @@
  "Automatic (system language)": "Automatic (system language)",
  "The new language is used after restarting lms-kontrol.": "The new language is used after restarting lms-kontrol.",
  "No stream found to save.": "No stream found to save.",
- "My Music": "My Music"
+ "My Music": "My Music",
+ "Show in": "Show in",
+ "Tray and task bar": "Tray and task bar",
+ "Tray only": "Tray only",
+ "Task bar only": "Task bar only",
+ "Needs KDE Plasma (KWin window rule)": "Needs KDE Plasma (KWin window rule)"
 }

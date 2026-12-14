@@ -1,6 +1,7 @@
 # SPDX-FileCopyrightText: 2026 mpvd
 # SPDX-License-Identifier: GPL-3.0-or-later
 import os
+import shutil
 import sys
 import tempfile
 import unittest
@@ -31,6 +32,31 @@ class AutostartTest(unittest.TestCase):
             path = session.autostart_file()
             path.write_text(path.read_text(encoding="utf-8") + "Hidden=true\n", encoding="utf-8")
             self.assertFalse(session.autostart_enabled())
+
+
+@unittest.skipUnless(shutil.which("kreadconfig6") and shutil.which("kwriteconfig6"), "needs KDE config tools")
+class TaskbarRuleTest(unittest.TestCase):
+    def test_add_and_remove_keeps_other_rules(self):
+        with tempfile.TemporaryDirectory() as home, \
+                mock.patch.dict(os.environ, {"XDG_CONFIG_HOME": home, "XDG_STATE_HOME": home,
+                                             "XDG_CURRENT_DESKTOP": "KDE"}), \
+                mock.patch.object(session, "_reconfigure_kwin"):
+            rules = Path(home) / "kwinrulesrc"
+            rules.write_text("[1]\nDescription=other\nwmclass=Other\n\n[General]\ncount=1\nrules=1\n",
+                             encoding="utf-8")
+            self.assertFalse(session.hidden_from_taskbar())
+            self.assertTrue(session.set_hidden_from_taskbar(True))
+            self.assertTrue(session.hidden_from_taskbar())
+            self.assertEqual(session._rule_list(), ["1", "lms-kontrol"])
+            self.assertFalse(session.set_hidden_from_taskbar(True))       # nothing to do
+            self.assertTrue(session.set_hidden_from_taskbar(False))
+            self.assertFalse(session.hidden_from_taskbar())
+            self.assertEqual(session._rule_list(), ["1"])
+            text = rules.read_text(encoding="utf-8")
+            self.assertIn("wmclass=Other", text)
+            self.assertNotIn("skiptaskbar", text)
+            backups = os.listdir(Path(home) / "lms-kontrol")
+            self.assertTrue(any(name.startswith("kwinrulesrc-before") for name in backups))
 
 
 if __name__ == "__main__":

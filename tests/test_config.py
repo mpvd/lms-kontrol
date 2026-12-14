@@ -26,11 +26,11 @@ class ConfigTest(unittest.TestCase):
 
     def test_round_trip(self):
         cfg = config.load(self.path)
-        cfg.host, cfg.player_id, cfg.player_name, cfg.tray, cfg.volume_step = "lms.lan", "aa:bb", "Küche", False, 5
+        cfg.host, cfg.player_id, cfg.player_name, cfg.show_in, cfg.volume_step = "lms.lan", "aa:bb", "Küche", "tray", 5
         config.save(cfg)
         again = config.load(self.path)
-        self.assertEqual((again.host, again.player_id, again.player_name, again.tray, again.volume_step),
-                         ("lms.lan", "aa:bb", "Küche", False, 5))
+        self.assertEqual((again.host, again.player_id, again.player_name, again.show_in, again.volume_step),
+                         ("lms.lan", "aa:bb", "Küche", "tray", 5))
         self.assertTrue(again.configured)
         self.assertEqual(again.base_url, "http://lms.lan:9000")
         self.assertNotIn("password", self.path.read_text(encoding="utf-8").split("\n", 1)[1])
@@ -40,7 +40,14 @@ class ConfigTest(unittest.TestCase):
         self.path.write_text("[server]\nport = abc\ncli_port = 99999\n[control]\nvolume_step = 500\n"
                              "[ui]\ntray = maybe\n", encoding="utf-8")
         cfg = config.load(self.path)
-        self.assertEqual((cfg.port, cfg.cli_port, cfg.volume_step, cfg.tray), (9000, 9090, 25, True))
+        self.assertEqual((cfg.port, cfg.cli_port, cfg.volume_step, cfg.show_in), (9000, 9090, 25, "both"))
+
+    def test_old_tray_setting(self):
+        self.path.parent.mkdir(parents=True)
+        self.path.write_text("[ui]\ntray = false\n", encoding="utf-8")
+        self.assertEqual(config.load(self.path).show_in, "taskbar")
+        self.path.write_text("[ui]\nshow_in = nonsense\n", encoding="utf-8")
+        self.assertEqual(config.load(self.path).show_in, "both")
 
     def test_broken_file(self):
         self.path.parent.mkdir(parents=True)

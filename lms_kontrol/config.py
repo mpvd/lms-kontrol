@@ -31,13 +31,17 @@ class Config:
     user: str = ""
     player_id: str = ""
     player_name: str = ""
-    tray: bool = True
+    show_in: str = "both"          # tray, taskbar or both
     close_to_tray: bool = True
     start_hidden: bool = False
     osd: bool = True
     language: str = "auto"
     volume_step: int = 3
     path: Path | None = None
+
+    @property
+    def tray(self) -> bool:
+        return self.show_in != "taskbar"
 
     @property
     def configured(self) -> bool:
@@ -49,11 +53,13 @@ class Config:
         return f"http://{host}:{self.port}"
 
 
+SHOW_IN = ("both", "tray", "taskbar")
+
 # which [section] each setting lives in
 _SECTIONS = {
     "host": "server", "port": "server", "cli_port": "server", "user": "server",
     "player_id": "player", "player_name": "player",
-    "tray": "ui", "close_to_tray": "ui", "start_hidden": "ui", "osd": "ui", "language": "ui",
+    "show_in": "ui", "close_to_tray": "ui", "start_hidden": "ui", "osd": "ui", "language": "ui",
     "volume_step": "control",
 }
 
@@ -89,6 +95,13 @@ def load(path: str | Path | None = None) -> Config:
             log.warning("Ignoring invalid value for %s in %s", f.name, path)
             continue
         setattr(cfg, f.name, value)
+    if not parser.has_option("ui", "show_in") and parser.has_option("ui", "tray"):    # settings of 0.1.0
+        try:
+            cfg.show_in = "both" if parser.getboolean("ui", "tray") else "taskbar"
+        except ValueError:
+            pass
+    if cfg.show_in not in SHOW_IN:
+        cfg.show_in = "both"
     cfg.volume_step = max(1, min(cfg.volume_step, 25))
     for name in ("port", "cli_port"):
         if not 0 < getattr(cfg, name) < 65536:

@@ -11,6 +11,7 @@ from __future__ import annotations
 import logging
 import os
 import shutil
+import subprocess
 import time
 from pathlib import Path
 
@@ -125,3 +126,75 @@ def set_pinned(pin: bool) -> bool:
             log.warning("Panel backup failed, task bar left unchanged: %s", error)
             return False
     return _evaluate("pin" if pin else "unpin") is not None
+
+
+# --- hidden from the task bar (KWin window rule) ---------------------------------------------------------------------
+# Wayland gives a program no way to leave the task bar itself, so "tray only" is a KWin window rule for our app id.
+# It is visible and removable in System Settings → Window Management → Window Rules.
+
+RULE = APP_NAME
+_RULE_KEYS = {"Description": f"{APP_NAME}: tray only (managed by {APP_NAME})", "wmclass": APP_NAME,
+              "wmclassmatch": "1", "skiptaskbar": "true", "skiptaskbarrule": "2"}
+
+
+def _rules_file() -> Path:
+    return Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config") / "kwinrulesrc"
+
+
+def _kconfig(*args: str) -> str | None:
+    tool = "kwriteconfig6" if args and args[0] == "write" else "kreadconfig6"
+    if not shutil.which(tool):
+        return None
+    command = [tool, "--file", str(_rules_file()), *args[1:]]
+    try:
+        result = subprocess.run(command, capture_output=True, text=True, timeout=10, check=False)
+    except (OSError, subprocess.SubprocessError) as error:
+        log.warning("%s failed: %s", tool, error)
+        return None
+    return result.stdout.strip() if result.returncode == 0 else None
+
+
+def _rule_list() -> list[str]:
+    return [name for name in (_kconfig("read", "--group", "General", "--key", "rules") or "").split(",") if name]
+
+
+def taskbar_rule_available() -> bool:
+    return bool(shutil.which("kreadconfig6") and shutil.which("kwriteconfig6")
+                and "KDE" in os.environ.get("XDG_CURRENT_DESKTOP", "").upper())
+
+
+def hidden_from_taskbar() -> bool:
+    return RULE in _rule_list() and _kconfig("read", "--group", RULE, "--key", "skiptaskbar") == "true"
+
+
+def set_hidden_from_taskbar(hide: bool) -> bool:
+    """Add or remove our KWin rule; kwinrulesrc is backed up first. Returns True if something changed."""
+    if not taskbar_rule_available() or hide == hidden_from_taskbar():
+        return False
+    path = _rules_file()
+    if path.exists():
+        try:
+            backup = state_dir() / f"kwinrulesrc-before-{'hide' if hide else 'show'}-{time.strftime('%Y%m%d-%H%M%S')}"
+            backup.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(path, backup)
+        except OSError as error:
+            log.warning("Window rule backup failed, rules left unchanged: %s", error)
+            return False
+    rules = [name for name in _rule_list() if name != RULE]
+    for key, value in _RULE_KEYS.items():
+        _kconfig("write", "--group", RULE, "--key", key, *((value,) if hide else ("--delete",)))
+    if hide:
+        rules.append(RULE)
+    _kconfig("write", "--group", "General", "--key", "rules", ",".join(rules))
+    _kconfig("write", "--group", "General", "--key", "count", str(len(rules)))
+    _reconfigure_kwin()
+    return True
+
+
+def _reconfigure_kwin() -> None:
+    try:
+        from PyQt6.QtDBus import QDBusConnection, QDBusMessage
+    except ImportError:
+        return
+    message = QDBusMessage.createMethodCall("org.kde.KWin", "/KWin", "org.kde.KWin", "reconfigure")
+    QDBusConnection.sessionBus().send(message)

@@ -69,6 +69,7 @@ class Application:
         self.player.players_changed.connect(self._update_tray_menu)
         self.favorites.changed.connect(self._update_tray_menu)
         self._setup_tray()
+        self.apply_show_in()
         self.connect_server()
 
         hidden = self.config.start_hidden or self.args.hidden or getattr(self.args, "autostart", False)
@@ -104,7 +105,19 @@ class Application:
             if old != (self.config.host, self.config.port, self.config.user, self.config.player_id):
                 self.connect_server()
             self._setup_tray()
+        self.apply_show_in()
         return True
+
+    def apply_show_in(self) -> None:
+        """Tray only: a KWin rule keeps the window out of the task bar, and a pinned launcher goes too."""
+        from . import session
+        tray_only = self.config.show_in == "tray" and self.tray_enabled()
+        try:
+            session.set_hidden_from_taskbar(tray_only)
+            if tray_only and session.pinning_available() and session.pinned():
+                session.set_pinned(False)
+        except Exception:                                  # noqa: BLE001 - the desktop is optional, never fatal
+            log.exception("Could not apply the task bar setting")
 
     def choose_player(self, player_id: str, name: str) -> None:
         self.config.player_id = player_id

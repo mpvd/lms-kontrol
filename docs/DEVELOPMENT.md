@@ -38,7 +38,10 @@ Actions whose `nextWindow` is `nowPlaying`, `parent`, `refresh` … are commands
   needs `as`/`ai`: build them with `QDBusArgument`.
 - Rebuilding a tray context menu (incl. its submenus) while Plasma shows it makes the D-Bus menu export complain;
   build it once and only refill the submenus.
-- `QSystemTrayIcon` does not report wheel events under Plasma (StatusNotifierItem `Scroll` is ignored by Qt).
+- `QSystemTrayIcon` does not report wheel events under Plasma (StatusNotifierItem `Scroll` is ignored by Qt), and
+  a StatusNotifierItem gets no hover event at all: Plasma only shows its text tool tip.
+- Wayland has no "skip task bar" for normal clients. *Tray only* therefore writes a KWin rule `[lms-kontrol]` into
+  `kwinrulesrc` (via `kwriteconfig6`, backup in the state dir) and calls `org.kde.KWin.reconfigure`.
 - Plasma's volume keys never reach MPRIS players, hence the `media-volume` script.
   `invokeShortcut increase_volume` on `/component/kmix` behaves exactly like the key (OSD, step, limit).
 - Favorites ids (`a1b2c3d4.5`) carry a hash of the list; use ids from the latest listing only.

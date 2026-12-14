@@ -49,7 +49,6 @@
  "Choose the player to control:": "Welcher Player soll gesteuert werden?",
  "No players found.": "Keine Player gefunden.",
  "Cannot reach the server: {error}": "Server nicht erreichbar: {error}",
- "Show icon in system tray": "Symbol im Systemabschnitt der Kontrollleiste zeigen",
  "Start hidden in the tray": "Beim Start nur im Systemabschnitt (ohne Fenster)",
  "Closing the window keeps it running in the tray": "Fenster schließen: im Systemabschnitt weiterlaufen",
  "Start when I log in": "Beim Anmelden automatisch starten",
@@ -68,5 +67,10 @@
  "Automatic (system language)": "Automatisch (Systemsprache)",
  "The new language is used after restarting lms-kontrol.": "Die neue Sprache gilt nach einem Neustart von lms-kontrol.",
  "No stream found to save.": "Kein Sender zum Speichern gefunden.",
- "My Music": "Meine Musik"
+ "My Music": "Meine Musik",
+ "Show in": "Anzeigen in",
+ "Tray and task bar": "Systemabschnitt und Fensterleiste",
+ "Tray only": "Nur Systemabschnitt",
+ "Task bar only": "Nur Fensterleiste",
+ "Needs KDE Plasma (KWin window rule)": "Braucht KDE Plasma (KWin-Fensterregel)"
 }

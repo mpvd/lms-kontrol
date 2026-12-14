@@ -54,7 +54,14 @@ class SetupDialog(QDialog):
         player_layout.addWidget(self.players)
         player_layout.addWidget(self.load, 0, Qt.AlignmentFlag.AlignRight)
 
-        self.tray = QCheckBox(tr("Show icon in system tray"), checked=cfg.tray)
+        self.show_in = QComboBox()
+        self.show_in.addItem(icon("preferences-desktop-notification", "computer"), tr("Tray and task bar"), "both")
+        self.show_in.addItem(icon("preferences-desktop-notification", "computer"), tr("Tray only"), "tray")
+        self.show_in.addItem(icon("preferences-desktop-notification", "computer"), tr("Task bar only"), "taskbar")
+        if not session.taskbar_rule_available():
+            self.show_in.model().item(1).setEnabled(False)
+            self.show_in.setItemData(1, tr("Needs KDE Plasma (KWin window rule)"), Qt.ItemDataRole.ToolTipRole)
+        self.show_in.setCurrentIndex(max(0, self.show_in.findData(cfg.show_in)))
         self.close_to_tray = QCheckBox(tr("Closing the window keeps it running in the tray"),
                                        checked=cfg.close_to_tray)
         self.hidden = QCheckBox(tr("Start hidden in the tray"), checked=cfg.start_hidden)
@@ -75,7 +82,7 @@ class SetupDialog(QDialog):
         self.language.setCurrentIndex(max(0, self.language.findData(cfg.language)))
         behaviour = QGroupBox(tr("Behaviour"))
         options = QFormLayout(behaviour)
-        options.addRow(self.tray)
+        options.addRow(tr("Show in"), self.show_in)
         options.addRow(self.close_to_tray)
         options.addRow(self.hidden)
         options.addRow(self.autostart)
@@ -98,10 +105,8 @@ class SetupDialog(QDialog):
         self.load.clicked.connect(self._load_players)
         self.servers.activated.connect(self._on_server_chosen)
         self.servers.lineEdit().editingFinished.connect(self._load_players)
-        self.tray.toggled.connect(self.hidden.setEnabled)
-        self.tray.toggled.connect(self.close_to_tray.setEnabled)
-        self.hidden.setEnabled(cfg.tray)
-        self.close_to_tray.setEnabled(cfg.tray)
+        self.show_in.currentIndexChanged.connect(self._update_show_in)
+        self._update_show_in()
         self._discovery.found.connect(self._on_found)
         self._discovery.finished.connect(self._on_discovery_done)
         self.players.itemDoubleClicked.connect(lambda _item: self._accept())
@@ -175,6 +180,12 @@ class SetupDialog(QDialog):
     def _update_ok(self) -> None:
         self.buttons.button(QDialogButtonBox.StandardButton.Ok).setEnabled(self.players.currentItem() is not None)
 
+    def _update_show_in(self) -> None:
+        mode = self.show_in.currentData()
+        self.hidden.setEnabled(mode != "taskbar")
+        self.close_to_tray.setEnabled(mode != "taskbar")
+        self.pin.setEnabled(self._pinned_before is not None and mode != "tray")
+
     def _accept(self) -> None:
         item = self.players.currentItem()
         if item is None:
@@ -186,12 +197,13 @@ class SetupDialog(QDialog):
         cfg.user = self.user.text().strip()
         cfg.player_id = player.get("playerid", "")
         cfg.player_name = player.get("name", "")
-        cfg.tray = self.tray.isChecked()
+        cfg.show_in = self.show_in.currentData()
         cfg.close_to_tray = self.close_to_tray.isChecked()
         cfg.start_hidden = self.hidden.isChecked()
         if self.autostart.isChecked() != session.autostart_enabled():
             session.set_autostart(self.autostart.isChecked())
-        if self._pinned_before is not None and self.pin.isChecked() != self._pinned_before:
+        if self._pinned_before is not None and self.pin.isChecked() != self._pinned_before \
+                and not (cfg.show_in == "tray" and self.pin.isChecked()):
             session.set_pinned(self.pin.isChecked())
         cfg.osd = self.osd.isChecked()
         cfg.volume_step = self.step.value()

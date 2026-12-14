@@ -40,7 +40,7 @@ On the first start a dialog asks for the server and the player. Later: the gear 
 
 | Setting | Effect |
 |---|---|
-| Show icon in system tray | tray icon with menu; without it, closing the window quits |
+| Show in | *Tray and task bar*, *Tray only* (a KWin window rule keeps the window out of the task bar; it is listed in System Settings → Window Rules and removed again by choosing another option) or *Task bar only* (no tray icon, closing the window quits) |
 | Closing the window keeps it running in the tray | otherwise the close button quits the program |
 | Start hidden in the tray | start without a window (also always the case when started at login) |
 | Start when I log in | writes or removes `~/.config/autostart/lms-kontrol.desktop` |

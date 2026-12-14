@@ -49,7 +49,6 @@
  "Choose the player to control:": "Elige el reproductor que quieres controlar:",
  "No players found.": "No se encontraron reproductores.",
  "Cannot reach the server: {error}": "No se puede conectar con el servidor: {error}",
- "Show icon in system tray": "Mostrar icono en la bandeja del sistema",
  "Start hidden in the tray": "Iniciar oculto en la bandeja",
  "Closing the window keeps it running in the tray": "Al cerrar la ventana sigue en la bandeja",
  "Start when I log in": "Iniciar al iniciar sesión",
@@ -68,5 +67,10 @@
  "Automatic (system language)": "Automático (idioma del sistema)",
  "The new language is used after restarting lms-kontrol.": "El nuevo idioma se aplica tras reiniciar lms-kontrol.",
  "No stream found to save.": "No se encontró ninguna emisora para guardar.",
- "My Music": "Mi música"
+ "My Music": "Mi música",
+ "Show in": "Mostrar en",
+ "Tray and task bar": "Bandeja y barra de tareas",
+ "Tray only": "Solo bandeja",
+ "Task bar only": "Solo barra de tareas",
+ "Needs KDE Plasma (KWin window rule)": "Requiere KDE Plasma (regla de ventana de KWin)"
 }

@@ -49,7 +49,6 @@
  "Choose the player to control:": "Scegli il lettore da controllare:",
  "No players found.": "Nessun lettore trovato.",
  "Cannot reach the server: {error}": "Server non raggiungibile: {error}",
- "Show icon in system tray": "Mostra l’icona nel vassoio di sistema",
  "Start hidden in the tray": "Avvia nascosto nel vassoio",
  "Closing the window keeps it running in the tray": "Chiudendo la finestra resta attivo nel vassoio",
  "Start when I log in": "Avvia all’accesso",
@@ -68,5 +67,10 @@
  "Automatic (system language)": "Automatica (lingua di sistema)",
  "The new language is used after restarting lms-kontrol.": "La nuova lingua si applica dopo il riavvio di lms-kontrol.",
  "No stream found to save.": "Nessuna emittente da salvare.",
- "My Music": "La mia musica"
+ "My Music": "La mia musica",
+ "Show in": "Mostra in",
+ "Tray and task bar": "Area di notifica e barra delle applicazioni",
+ "Tray only": "Solo area di notifica",
+ "Task bar only": "Solo barra delle applicazioni",
+ "Needs KDE Plasma (KWin window rule)": "Richiede KDE Plasma (regola finestra di KWin)"
 }
