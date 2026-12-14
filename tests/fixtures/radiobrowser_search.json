@@ -1,0 +1,12 @@
+{
+  "count": 101, "offset": 0, "title": "R. Browser (name #tag @country ?bitrate !codec)",
+  "item_loop": [
+    {"type": "directory", "addAction": "go", "text": "The Jazz\nMP3 128k · de,germany · Germany",
+     "icon": "/imageproxy/https%3A%2F%2Fexample.org%2Flogo.png/image.png",
+     "actions": {"go": {"cmd": ["radiostationlist", "items"], "params": {"item_id": "0_jazz.2", "menu": "radiostationlist"}}}}
+  ],
+  "base": {"actions": {
+    "go": {"cmd": ["radiostationlist", "items"], "itemsParams": "params", "params": {"menu": "radiostationlist"}},
+    "play": {"nextWindow": "nowPlaying", "itemsParams": "params", "cmd": ["radiostationlist", "playlist", "play"], "params": {"menu": "radiostationlist"}, "player": 0}
+  }}
+}

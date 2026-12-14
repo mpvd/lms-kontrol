@@ -1,0 +1,41 @@
+# Development notes
+
+## Layout
+
+| File | Purpose |
+|---|---|
+| `lms_kontrol/protocol.py` | Qt-free logic: discovery replies, CLI lines, menu actions, artwork paths, smart skip, "active player" rule. Fully unit tested. |
+| `lms_kontrol/net.py` | JSON-RPC (`QNetworkAccessManager`), CLI event stream (`QTcpSocket`, reconnect + ping), UDP discovery, artwork cache |
+| `lms_kontrol/model.py` | `Player` (status, queue, commands) and `Favorites` |
+| `lms_kontrol/desktop.py` | MPRIS adaptors, control interface `io.github.mpvd.LmsKontrol`, `Activity` (watches other MPRIS players), Plasma OSD |
+| `lms_kontrol/application.py` | wiring, tray, smart skip, `volume_key`, command handling |
+| `lms_kontrol/app.py` | argument parsing; quick command path without widgets |
+| `lms_kontrol/oneshot.py` | commands when no instance runs (plain `urllib`) |
+| `lms_kontrol/shortcuts.py` | registers the KDE command shortcuts for `media-volume` |
+| `lms_kontrol/ui/` | widgets |
+| `extras/media-volume` | the wheel script (bash + `busctl`) |
+
+## The menu protocol
+
+LMS describes menus in the "Jive" format used by Squeezebox Touch, Squeezer and the Material skin. The home menu
+comes from `menu 0 1000 direct:1`; entries have a `node` (where they appear) and `id`. Clicking an entry whose
+`id` is the `node` of other entries opens those, otherwise its action runs.
+
+A list reply has `item_loop` and optionally `base.actions`. An item's action is either its own
+(`item.actions.go`) or the base action with the item's parameters merged in (`base.actions.go.itemsParams`
+names the item field, e.g. `params` or `commonParams`). `goAction` redirects a click (favorites: `play`).
+Actions whose `nextWindow` is `nowPlaying`, `parent`, `refresh` … are commands; others open a list and get
+`<start> <quantity>` appended. Search inputs carry `__TAGGEDINPUT__` or `__INPUT__` as a parameter value.
+
+## Pitfalls met while writing it
+
+- A Qt signal named `event` on a `QObject` subclass shadows `QObject.event()` – Qt then fails with
+  "native Qt signal is not callable" whenever an event arrives.
+- PyQt turns Python lists into D-Bus `av`. MPRIS needs `as` (`xesam:artist`, `PropertiesChanged`) and KGlobalAccel
+  needs `as`/`ai`: build them with `QDBusArgument`.
+- Rebuilding a tray context menu (incl. its submenus) while Plasma shows it makes the D-Bus menu export complain;
+  build it once and only refill the submenus.
+- `QSystemTrayIcon` does not report wheel events under Plasma (StatusNotifierItem `Scroll` is ignored by Qt).
+- Plasma's volume keys never reach MPRIS players, hence the `media-volume` script.
+  `invokeShortcut increase_volume` on `/component/kmix` behaves exactly like the key (OSD, step, limit).
+- Favorites ids (`a1b2c3d4.5`) carry a hash of the list; use ids from the latest listing only.

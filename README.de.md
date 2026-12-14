@@ -1,0 +1,90 @@
+# lms-kontrol
+
+Schlanke Fernbedienung für den **[Lyrion Music Server](https://lyrion.org/)** (LMS) auf dem
+**KDE-Plasma**-Desktop, ähnlich wie Squeezer unter Android. [English](README.md)
+
+- **Alles durchsuchen, was der Server anbietet:** Bibliothek, Radio, Apps, globale Suche und Plugins wie
+  *My Stations* mit der RadioBrowser-Suche. Die Menüs kommen vom Server selbst, neue Plugins laufen ohne
+  Änderung an lms-kontrol.
+- **Favoriten verwalten:** abspielen, hinzufügen (aus jeder Liste oder den laufenden Sender), umbenennen,
+  löschen, per Ziehen sortieren.
+- **Weiter/Zurück mit Verstand:** Läuft ein Favorit oder Radiosender, springt „Weiter“ zum nächsten Favoriten;
+  läuft ein Album oder eine Playlist, zum nächsten Titel. Plasma blendet den Sendernamen ein.
+- **Desktop-Anbindung:** Symbol im Systemabschnitt, MPRIS (Plasma-Medien-Widget, Sperrbildschirm,
+  Medientasten), Plasma-Lautstärkeanzeige, Kommandozeile, nur eine Instanz.
+- **Lautstärke per Mausrad** (optional): Das Rad regelt den LMS, solange lms-kontrol der aktive Player ist,
+  sonst die Systemlautstärke.
+- Der Player wird einmal gewählt und gespeichert. Server im selben Subnetz werden automatisch gefunden.
+
+## Voraussetzungen
+
+- KDE Plasma 6 (entwickelt unter Kubuntu mit Plasma 6.6, Qt 6.10, Python 3.14).
+- Python ab 3.10 und PyQt6 **aus der Distribution** (Debian/Ubuntu: `sudo apt install python3-pyqt6`).
+- LMS ab Version 8, CLI-Port 9090 erreichbar (sonst werden Änderungen von außen nur alle 15 s sichtbar).
+
+## Installation
+
+```sh
+git clone https://github.com/mpvd/lms-kontrol.git
+cd lms-kontrol
+./install.sh                 # Optionen: --autostart (beim Anmelden im Systemabschnitt starten), --shortcuts (s. u.)
+```
+
+Alles landet im Home-Verzeichnis, Root-Rechte sind nicht nötig. Aktualisieren: `git pull` und erneut
+`./install.sh`. Entfernen: `./uninstall.sh` (`--purge` löscht auch die Einstellungen).
+
+Beim ersten Start fragt ein Dialog nach Server und Player. Später: Zahnrad-Knopf, Menü des Symbols oder
+`lms-kontrol --setup`.
+
+## Bedienung
+
+| Wo | Was |
+|---|---|
+| Symbol im Systemabschnitt | Linksklick: Fenster ein/aus, Mittelklick: Abspielen/Pause, Rechtsklick: Menü mit Favoriten und Player-Wahl |
+| Favoriten | Doppelklick spielt; Ziehen sortiert; Rechtsklick: umbenennen/löschen; <kbd>F2</kbd>, <kbd>Entf</kbd> |
+| Durchsuchen | Klick öffnet oder spielt; Rechtsklick: jetzt abspielen, als Nächstes, anhängen, zu Favoriten, mehr |
+| Läuft | Cover, Zeit, Warteschlange (Doppelklick springt, Rechtsklick entfernt) |
+| Fenster | <kbd>Leertaste</kbd> Abspielen/Pause, <kbd>Esc</kbd> zurück/verbergen, <kbd>Strg</kbd>+<kbd>Q</kbd> beenden |
+
+Kommandozeile: `lms-kontrol toggle|play|pause|stop|next|prev|status|show`, `lms-kontrol vol +3|-3|40`.
+Läuft das Programm nicht, gehen die Befehle direkt an den Server.
+
+## Mausrad und Tasten
+
+Medientasten (Abspielen/Pause, Weiter, Zurück) laufen über MPRIS: Plasma schickt sie an den aktiven Player –
+an den LMS, solange er spielt, an Audacious, solange das spielt.
+
+**Lautstärketasten** schickt Plasma immer an die Systemlautstärke. Für ein Rad, das dem aktiven Player folgt:
+
+1. `./install.sh --shortcuts` legt die Tasten *Launch (7)* und *Launch (8)* auf `media-volume up` / `down`
+   (sichtbar und änderbar in Systemeinstellungen → Kurzbefehle → Befehle).
+2. Das Rad z. B. mit [input-remapper](https://github.com/sezanzeb/input-remapper) auf **F16** (lauter) und
+   **F17** (leiser) legen. Diese Tasten sind auf einem normalen Desktop frei (sie kommen als XF86Launch7/8 an).
+
+`media-volume` fragt lms-kontrol über D-Bus. Aktiv ist lms-kontrol, wenn es spielt und kein anderer Player
+später gestartet wurde, oder wenn nichts spielt und der LMS zuletzt gespielt hat. Dann ändert sich die
+LMS-Lautstärke mit Plasma-Anzeige. Sonst löst das Skript KDEs eigenes „Lauter/Leiser“ aus – die
+Systemlautstärke verhält sich genau wie mit den Tastaturtasten.
+
+## Einstellungen
+
+`~/.config/lms-kontrol/lms-kontrol.ini` (schreibt der Einrichtungsdialog), siehe
+[`config.example.ini`](config.example.ini). Protokoll: `~/.local/state/lms-kontrol/lms-kontrol.log`.
+
+**Server mit Passwort:** Benutzernamen im Dialog eintragen. Das Passwort steht nie in einer Datei;
+lms-kontrol liest es mit `secret-tool` (Paket `libsecret-tools`) aus dem Secret Service (KWallet, KeePassXC …):
+
+```sh
+secret-tool store --label="lms-kontrol" service lms-kontrol host <server> user <name>
+```
+
+## Grenzen
+
+- Die automatische Serversuche (UDP-Broadcast) klappt nur im Subnetz des Servers; sonst Adresse eingeben.
+- Favoriten-Ordner werden angezeigt, aber nicht geöffnet (nur oberste Ebene).
+- Kein Spulen innerhalb eines Titels.
+- Mausrad über dem Symbol im Systemabschnitt: Qt meldet dort keine Radbewegungen.
+
+## Lizenz
+
+[GPL-3.0-or-later](LICENSE). © 2026 mpvd. Unabhängiges Projekt, nicht mit dem Lyrion-Projekt verbunden.

@@ -1,0 +1,8 @@
+# Only for tools (ruff). lms-kontrol is installed with install.sh and uses the distribution's PyQt6.
+[tool.ruff]
+line-length = 120
+target-version = "py310"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "B", "I", "UP"]
+ignore = ["B008"]

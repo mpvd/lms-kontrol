@@ -1,0 +1,17 @@
+{
+  "count": 1571, "offset": 0, "window": {"windowStyle": "icon_list"},
+  "item_loop": [
+    {"type": "playlist", "textkey": "*", "icon": "music/5968c01c/cover", "icon-id": "5968c01c",
+     "text": "*****\nTriangle Sun",
+     "commonParams": {"performance": "", "album_id": "1580"},
+     "presetParams": {"favorites_title": "*****", "icon": "music/5968c01c/cover", "favorites_type": "playlist",
+                      "favorites_url": "db:album.title=*****&contributor.name=Triangle%20Sun"}}
+  ],
+  "base": {"actions": {
+    "go": {"cmd": ["browselibrary", "items"], "itemsParams": "commonParams", "params": {"mode": "tracks", "menu": 1}, "player": 0},
+    "play": {"player": 0, "itemsParams": "commonParams", "cmd": ["playlistcontrol"], "params": {"cmd": "load", "menu": 1}, "nextWindow": "nowPlaying"},
+    "add": {"player": 0, "params": {"menu": 1, "cmd": "add"}, "itemsParams": "commonParams", "cmd": ["playlistcontrol"]},
+    "add-hold": {"player": 0, "itemsParams": "commonParams", "cmd": ["playlistcontrol"], "params": {"cmd": "insert", "menu": 1}},
+    "more": {"params": {"menu": 1}, "cmd": ["albuminfo", "items"], "itemsParams": "commonParams", "player": 0, "window": {"isContextMenu": 1}}
+  }}
+}

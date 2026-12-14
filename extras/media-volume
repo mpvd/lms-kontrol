@@ -1,0 +1,28 @@
+#!/usr/bin/env bash
+# SPDX-FileCopyrightText: 2026 mpvd
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+# media-volume up|down
+# Changes the LMS volume if lms-kontrol is the active media player, otherwise the system volume
+# (through KDE's own shortcut, so the usual volume bubble and step size stay). Meant for a mouse wheel.
+# Fast on purpose: one D-Bus call, no Python start.
+set -u
+
+direction="${1:-}"
+case "$direction" in
+  up)   kde_action=increase_volume; pactl_change=+5% ;;
+  down) kde_action=decrease_volume; pactl_change=-5% ;;
+  *)    echo "Usage: media-volume up|down" >&2; exit 2 ;;
+esac
+
+answer="$(busctl --user --timeout=2 call io.github.mpvd.LmsKontrol /LmsKontrol io.github.mpvd.LmsKontrol \
+  VolumeKey s "$direction" 2>/dev/null)"
+if [ "$answer" = "b true" ]; then
+  exit 0
+fi
+
+if busctl --user --timeout=2 call org.kde.kglobalaccel /component/kmix org.kde.kglobalaccel.Component \
+  invokeShortcut s "$kde_action" >/dev/null 2>&1; then
+  exit 0
+fi
+exec pactl set-sink-volume @DEFAULT_SINK@ "$pactl_change"

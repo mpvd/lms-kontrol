@@ -1,0 +1,47 @@
+# SPDX-FileCopyrightText: 2026 mpvd
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""Builds the window without a server (offscreen), so broken widgets show up in CI."""
+import os
+import sys
+import unittest
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+
+try:
+    from PyQt6.QtWidgets import QApplication
+except ImportError:                                     # pragma: no cover
+    QApplication = None
+
+
+@unittest.skipIf(QApplication is None, "PyQt6 not installed")
+class WindowTest(unittest.TestCase):
+    def test_window_without_server(self):
+        import tempfile
+        import types
+        with tempfile.TemporaryDirectory() as home:
+            os.environ["XDG_CONFIG_HOME"] = home
+            os.environ["XDG_STATE_HOME"] = home
+            from lms_kontrol.application import Application
+            from lms_kontrol.ui.window import MainWindow
+            app = Application(types.SimpleNamespace(config=None, setup=False, hidden=False))
+            window = MainWindow(app)
+            for index in range(window.tabs.count()):
+                window.tabs.setCurrentIndex(index)
+                app.qt.processEvents()
+            self.assertEqual(window.tabs.count(), 3)
+            state = app.mpris_state()
+            self.assertEqual(state["PlaybackStatus"], "Stopped")
+            self.assertEqual(app.run_command(["nonsense"])[:5], "error")
+            window.close()
+
+
+class CliTest(unittest.TestCase):
+    def test_unknown_command(self):
+        from lms_kontrol.app import main
+        self.assertEqual(main(["frobnicate"]), 2)
+
+
+if __name__ == "__main__":
+    unittest.main()

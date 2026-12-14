@@ -1,0 +1,130 @@
+# SPDX-FileCopyrightText: 2026 mpvd
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""Main window: player choice on top, pages in the middle, control bar at the bottom."""
+
+from __future__ import annotations
+
+from PyQt6.QtCore import QSettings, Qt
+from PyQt6.QtGui import QKeySequence, QShortcut
+from PyQt6.QtWidgets import (QComboBox, QFrame, QHBoxLayout, QLabel, QMainWindow, QTabWidget, QToolButton,
+                             QVBoxLayout, QWidget)
+
+from ..i18n import tr
+from .icons import icon
+from .browser import Browser
+from .favorites import FavoritesView
+from .nowplaying import ControlBar, NowPlaying
+
+
+class MainWindow(QMainWindow):
+    def __init__(self, app):
+        super().__init__()
+        self.app = app
+        self.setWindowTitle("lms-kontrol")
+        self.setWindowIcon(icon("lms-kontrol", "audio-x-generic"))
+
+        self.player_box = QComboBox(toolTip=tr("Player"))
+        self.player_box.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToContents)
+        self.power = QToolButton(icon=icon("system-shutdown"), toolTip=tr("Power"), checkable=True,
+                                 autoRaise=True)
+        self.state = QLabel()
+        self.state.setEnabled(False)
+        self.settings_button = QToolButton(icon=icon("configure"), toolTip=tr("Settings…"), autoRaise=True)
+        header = QHBoxLayout()
+        header.addWidget(QLabel(pixmap=icon("speaker", "audio-speakers").pixmap(22, 22)))
+        header.addWidget(self.player_box)
+        header.addWidget(self.power)
+        header.addStretch()
+        header.addWidget(self.state)
+        header.addWidget(self.settings_button)
+
+        self.tabs = QTabWidget(documentMode=True)
+        self.favorites = FavoritesView(app)
+        self.browser = Browser(app)
+        self.now = NowPlaying(app)
+        self.tabs.addTab(self.favorites, icon("starred-symbolic", "bookmarks"),
+                         tr("Favorites"))
+        self.tabs.addTab(self.browser, icon("folder-music", "folder"), tr("Browse"))
+        self.tabs.addTab(self.now, icon("media-playback-start"), tr("Now playing"))
+        self.bar = ControlBar(app)
+        line = QFrame(frameShape=QFrame.Shape.HLine, frameShadow=QFrame.Shadow.Sunken)
+
+        central = QWidget()
+        layout = QVBoxLayout(central)
+        layout.addLayout(header)
+        layout.addWidget(self.tabs, 1)
+        layout.addWidget(line)
+        layout.addWidget(self.bar)
+        self.setCentralWidget(central)
+
+        self.player_box.activated.connect(self._on_player_chosen)
+        self.power.clicked.connect(lambda on: app.player.set_power(on))
+        self.settings_button.clicked.connect(app.open_setup)
+        app.player.players_changed.connect(self.update_players)
+        app.player.changed.connect(self.update_state)
+        app.rpc.online_changed.connect(lambda _online: self.update_state())
+        QShortcut(QKeySequence("Space"), self, activated=app.player.toggle,
+                  context=Qt.ShortcutContext.WindowShortcut)
+        QShortcut(QKeySequence("Ctrl+Q"), self, activated=app.quit)
+        QShortcut(QKeySequence(Qt.Key.Key_Escape), self, activated=self.escape)
+        QShortcut(QKeySequence(QKeySequence.StandardKey.Back), self, activated=self.browser.go_back)
+
+        settings = QSettings("lms-kontrol", "window")
+        geometry = settings.value("geometry")
+        if geometry is not None:
+            self.restoreGeometry(geometry)
+        else:
+            self.resize(760, 620)
+        self.tabs.setCurrentIndex(int(settings.value("tab", 0) or 0))
+        self.update_players()
+        self.update_state()
+
+    def escape(self) -> None:
+        if self.tabs.currentWidget() is self.browser and len(self.browser._stack) > 1:
+            self.browser.go_back()
+        elif self.app.tray_enabled():
+            self.hide()
+
+    def update_players(self) -> None:
+        self.player_box.blockSignals(True)
+        self.player_box.clear()
+        players = self.app.player.players
+        known = False
+        for player in players:
+            mark = "" if player.get("connected") else "  ✕"
+            self.player_box.addItem(f"{player.get('name', '?')}{mark}", player.get("playerid"))
+            if player.get("playerid") == self.app.config.player_id:
+                self.player_box.setCurrentIndex(self.player_box.count() - 1)
+                known = True
+        if not known and self.app.config.player_id:
+            self.player_box.addItem(self.app.config.player_name or self.app.config.player_id, self.app.config.player_id)
+            self.player_box.setCurrentIndex(self.player_box.count() - 1)
+        self.player_box.blockSignals(False)
+
+    def _on_player_chosen(self, index: int) -> None:
+        player_id = self.player_box.itemData(index)
+        if player_id and player_id != self.app.config.player_id:
+            self.app.choose_player(player_id, self.player_box.itemText(index).removesuffix("  ✕"))
+
+    def update_state(self) -> None:
+        player = self.app.player
+        self.power.blockSignals(True)
+        self.power.setChecked(player.power)
+        self.power.blockSignals(False)
+        if self.app.rpc.online is False:
+            self.state.setText(tr("Server offline"))
+        elif player.status and not player.connected:
+            self.state.setText(tr("Player offline"))
+        else:
+            self.state.setText("")
+
+    def closeEvent(self, event):
+        settings = QSettings("lms-kontrol", "window")
+        settings.setValue("geometry", self.saveGeometry())
+        settings.setValue("tab", self.tabs.currentIndex())
+        if self.app.tray_enabled() and not self.app.quitting:
+            event.ignore()
+            self.hide()
+        else:
+            event.accept()
+            self.app.quit()

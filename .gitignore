@@ -1,0 +1,9 @@
+__pycache__/
+*.pyc
+.ruff_cache/
+
+# private notes and local settings never belong into the repository
+PLAN*.md
+*.local.*
+lms-kontrol.ini
+.env

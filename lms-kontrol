@@ -1,0 +1,15 @@
+#!/usr/bin/python3
+# SPDX-FileCopyrightText: 2026 mpvd
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""Launcher. Works from a checkout of the repository and from the installed copy."""
+
+import os
+import signal
+import sys
+
+sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
+
+from lms_kontrol.app import main  # noqa: E402
+
+signal.signal(signal.SIGINT, signal.SIG_DFL)
+sys.exit(main())

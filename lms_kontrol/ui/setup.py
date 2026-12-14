@@ -1,0 +1,169 @@
+# SPDX-FileCopyrightText: 2026 mpvd
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""Setup: find the server, choose the player, a few options. Everything is stored, so it is asked only once."""
+
+from __future__ import annotations
+
+import copy
+
+from PyQt6.QtCore import Qt
+from PyQt6.QtWidgets import (QCheckBox, QComboBox, QDialog, QDialogButtonBox, QFormLayout, QGroupBox, QHBoxLayout,
+                             QLabel, QLineEdit, QListWidget, QListWidgetItem, QPushButton, QSpinBox, QVBoxLayout)
+
+from .. import config as config_module
+from ..i18n import tr
+from .icons import icon
+from ..net import Discovery, Rpc
+
+ROLE = Qt.ItemDataRole.UserRole
+
+
+class SetupDialog(QDialog):
+    def __init__(self, cfg: config_module.Config, parent=None):
+        super().__init__(parent)
+        self.setWindowTitle(tr("lms-kontrol – Setup"))
+        self.setWindowIcon(icon("lms-kontrol", "audio-x-generic"))
+        self.result_config = copy.copy(cfg)
+        self._rpc = Rpc(self)
+        self._discovery = Discovery(self)
+
+        self.servers = QComboBox(editable=True)
+        self.servers.lineEdit().setPlaceholderText(tr("Host or IP address"))
+        self.port = QSpinBox(minimum=1, maximum=65535, value=cfg.port)
+        self.search = QPushButton(icon("edit-find"), tr("Search servers"))
+        self.user = QLineEdit(cfg.user, placeholderText="")
+        self.hint = QLabel(wordWrap=True)
+        self.hint.setEnabled(False)
+        server_row = QHBoxLayout()
+        server_row.addWidget(self.servers, 1)
+        server_row.addWidget(self.port)
+        server_row.addWidget(self.search)
+        server_box = QGroupBox(tr("Server"))
+        server_form = QFormLayout(server_box)
+        server_form.addRow(server_row)
+        server_form.addRow(tr("User (only if the server has a password)"), self.user)
+        server_form.addRow(self.hint)
+
+        self.players = QListWidget()
+        self.load = QPushButton(icon("view-refresh"), tr("Load players"))
+        player_box = QGroupBox(tr("Player"))
+        player_layout = QVBoxLayout(player_box)
+        player_layout.addWidget(QLabel(tr("Choose the player to control:")))
+        player_layout.addWidget(self.players)
+        player_layout.addWidget(self.load, 0, Qt.AlignmentFlag.AlignRight)
+
+        self.tray = QCheckBox(tr("Show icon in system tray"), checked=cfg.tray)
+        self.hidden = QCheckBox(tr("Start hidden in the tray"), checked=cfg.start_hidden)
+        self.osd = QCheckBox(tr("Show volume bubble and station name (Plasma OSD)"), checked=cfg.osd)
+        self.step = QSpinBox(minimum=1, maximum=25, value=cfg.volume_step, suffix=" %")
+        options = QFormLayout()
+        options.addRow(self.tray)
+        options.addRow(self.hidden)
+        options.addRow(self.osd)
+        options.addRow(tr("Volume step"), self.step)
+
+        self.buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel)
+        layout = QVBoxLayout(self)
+        layout.addWidget(server_box)
+        layout.addWidget(player_box, 1)
+        layout.addLayout(options)
+        layout.addWidget(self.buttons)
+        self.resize(560, 560)
+
+        self.buttons.accepted.connect(self._accept)
+        self.buttons.rejected.connect(self.reject)
+        self.search.clicked.connect(self._discover)
+        self.load.clicked.connect(self._load_players)
+        self.servers.activated.connect(self._on_server_chosen)
+        self.servers.lineEdit().editingFinished.connect(self._load_players)
+        self.tray.toggled.connect(self.hidden.setEnabled)
+        self.hidden.setEnabled(cfg.tray)
+        self._discovery.found.connect(self._on_found)
+        self._discovery.finished.connect(self._on_discovery_done)
+        self.players.itemDoubleClicked.connect(lambda _item: self._accept())
+        self.players.itemSelectionChanged.connect(self._update_ok)
+
+        if cfg.host:
+            self.servers.setEditText(cfg.host)
+            self._load_players()
+        else:
+            self._discover()
+        self._update_ok()
+
+    # --- server ----------------------------------------------------------------------------------------------------
+    def _host(self) -> str:
+        index = self.servers.currentIndex()
+        server = self.servers.itemData(index) if index >= 0 else None
+        text = self.servers.currentText().strip()
+        if server is not None and self.servers.itemText(index) == text:
+            return server.host
+        return text
+
+    def _discover(self) -> None:
+        self.search.setEnabled(False)
+        self.hint.setText(tr("Searching…"))
+        self._discovery.start()
+
+    def _on_found(self, server) -> None:
+        if self.servers.findText(server.label()) < 0:
+            self.servers.addItem(icon("network-server"), server.label(), server)
+        if not self.result_config.host and self.servers.count() == 1:
+            self.servers.setCurrentIndex(0)
+            self.port.setValue(server.port)
+            self._load_players()
+
+    def _on_discovery_done(self) -> None:
+        self.search.setEnabled(True)
+        self.hint.setText("" if self.servers.count() else tr("No server found in this network. Enter its address."))
+
+    def _on_server_chosen(self, index: int) -> None:
+        server = self.servers.itemData(index)
+        if server is not None:
+            self.port.setValue(server.port)
+        self._load_players()
+
+    # --- players ---------------------------------------------------------------------------------------------------
+    def _load_players(self) -> None:
+        host = self._host()
+        if not host:
+            return
+        probe = config_module.Config(host=host, port=self.port.value(), user=self.user.text().strip())
+        self._rpc.configure(probe.base_url, probe.user, config_module.password(probe))
+        self.hint.setText(tr("Loading…"))
+        self._rpc.request("", ["players", 0, 100], self._on_players,
+                          lambda error: self.hint.setText(tr("Cannot reach the server: {error}", error=error)))
+
+    def _on_players(self, result: dict) -> None:
+        self.players.clear()
+        for player in result.get("players_loop") or []:
+            item = QListWidgetItem(icon("speaker" if player.get("connected") else "network-disconnect",
+                                                   "audio-speakers"),
+                                   f"{player.get('name', '?')}  ({player.get('modelname') or player.get('model', '')})")
+            item.setData(ROLE, player)
+            self.players.addItem(item)
+            if player.get("playerid") == self.result_config.player_id:
+                self.players.setCurrentItem(item)
+        if self.players.currentRow() < 0 and self.players.count():
+            self.players.setCurrentRow(0)
+        self.hint.setText("" if self.players.count() else tr("No players found."))
+        self._update_ok()
+
+    def _update_ok(self) -> None:
+        self.buttons.button(QDialogButtonBox.StandardButton.Ok).setEnabled(self.players.currentItem() is not None)
+
+    def _accept(self) -> None:
+        item = self.players.currentItem()
+        if item is None:
+            return
+        player = item.data(ROLE)
+        cfg = self.result_config
+        cfg.host = self._host()
+        cfg.port = self.port.value()
+        cfg.user = self.user.text().strip()
+        cfg.player_id = player.get("playerid", "")
+        cfg.player_name = player.get("name", "")
+        cfg.tray = self.tray.isChecked()
+        cfg.start_hidden = self.hidden.isChecked() and cfg.tray
+        cfg.osd = self.osd.isChecked()
+        cfg.volume_step = self.step.value()
+        self.accept()

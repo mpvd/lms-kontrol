@@ -1,0 +1,15 @@
+{
+  "count": 20, "offset": 0, "title": "Favorites",
+  "item_loop": [
+    {"type": "audio", "style": "itemplay", "goAction": "play", "text": "SomaFM: Sonic Universe",
+     "icon": "/imageproxy/https%3A%2F%2Fsomafm.com%2Fimg3%2Fsonicuniverse-400.jpg/image.jpg",
+     "params": {"touchToPlay": "683b2851.0", "item_id": "683b2851.0", "isContextMenu": 1, "touchToPlaySingle": 1},
+     "presetParams": {"favorites_type": "audio", "favorites_title": "SomaFM: Sonic Universe",
+                      "favorites_url": "http://ice1.somafm.com/sonicuniverse-256-mp3"}}
+  ],
+  "base": {"actions": {
+    "go": {"nextWindow": "nowPlaying", "itemsParams": "params", "cmd": ["favorites", "playlist", "play"], "params": {"menu": "favorites"}, "player": 0},
+    "play": {"nextWindow": "nowPlaying", "itemsParams": "params", "cmd": ["favorites", "playlist", "play"], "params": {"menu": "favorites"}, "player": 0},
+    "add": {"player": 0, "cmd": ["favorites", "playlist", "add"], "itemsParams": "params", "params": {"menu": "favorites"}}
+  }}
+}

@@ -1,0 +1,115 @@
+# lms-kontrol
+
+A slim remote control for **[Lyrion Music Server](https://lyrion.org/)** (LMS, formerly Logitech Media Server)
+on the **KDE Plasma** desktop, in the spirit of Squeezer on Android.
+[Deutsche Anleitung](README.de.md)
+
+- **Browse everything the server offers**: your library, radio, apps, global search, and plugins such as
+  *My Stations* with its RadioBrowser search. Menus come from the server itself, so new plugins work without
+  changes to lms-kontrol.
+- **Manage favorites**: play, add (from any list or the current stream), rename, delete, sort by drag and drop.
+- **Smart next/previous**: while a favorite or a radio stream plays, "next" switches to the next favorite;
+  while an album or playlist plays, it goes to the next track. Plasma shows the station name.
+- **Desktop integration**: tray icon, MPRIS (Plasma media widget, lock screen, media keys), Plasma's volume
+  bubble, command line, single instance.
+- **Mouse wheel volume** (optional): a wheel or two keys change the LMS volume while lms-kontrol is the active
+  media player, and the system volume otherwise.
+- Choose the player once; it is remembered. Servers in the same subnet are found automatically.
+
+## Requirements
+
+- KDE Plasma 6 (developed on Kubuntu with Plasma 6.6, Qt 6.10, Python 3.14). The window and the command line
+  run on other desktops too; tray, MPRIS and OSD depend on the desktop.
+- Python 3.10 or newer and PyQt6 **from your distribution** (Debian/Ubuntu: `sudo apt install python3-pyqt6`).
+- LMS 8 or newer with the CLI port (9090) reachable. JSON-RPC alone works too, but then changes made
+  elsewhere show up only every 15 seconds.
+
+## Install
+
+```sh
+git clone https://github.com/mpvd/lms-kontrol.git
+cd lms-kontrol
+./install.sh                 # options: --autostart (start in the tray at login), --shortcuts (see below)
+```
+
+Everything goes into your home directory; no root rights are needed. To update, pull and run `./install.sh`
+again. `./uninstall.sh` removes it (`--purge` also removes the settings).
+
+On the first start a dialog asks for the server and the player. Later: the gear button, the tray menu, or
+`lms-kontrol --setup`.
+
+## Usage
+
+| Where | What |
+|---|---|
+| Tray icon | left click: show/hide the window, middle click: play/pause, right click: menu with favorites and player choice |
+| Favorites tab | double-click plays; drag to sort; right click: rename/delete; <kbd>F2</kbd>, <kbd>Del</kbd> |
+| Browse tab | click opens or plays; right click: play now, play next, add to queue, add to favorites, more |
+| Now playing tab | cover, time, queue (double-click jumps, right click removes) |
+| Window | <kbd>Space</kbd> play/pause, <kbd>Esc</kbd> back/hide, <kbd>Ctrl</kbd>+<kbd>Q</kbd> quit |
+
+### Command line
+
+```
+lms-kontrol [toggle|play|pause|stop|next|prev|status|show]
+lms-kontrol vol +3 | vol -3 | vol 40
+lms-kontrol volume-key up|down        # exit code 1 = not handled (lms-kontrol is not the active player)
+lms-kontrol --setup | --hidden | --lang de|en | --version
+```
+
+Commands go to the running program. If it does not run, they are sent to the server directly.
+
+## Mouse wheel and keys
+
+Media keys (play/pause, next, previous) work through MPRIS: Plasma sends them to the active player, so they
+control LMS while it plays, and for example Audacious while that plays.
+
+Plasma always sends **volume** keys to the system volume. For a wheel that follows the active player:
+
+1. `./install.sh --shortcuts` binds the keys *Launch (7)* and *Launch (8)* to `media-volume up` / `down`
+   (visible and changeable in System Settings → Shortcuts → Commands).
+2. Map your wheel to **F16** (up) and **F17** (down) with a tool like
+   [input-remapper](https://github.com/sezanzeb/input-remapper). These keys are unused on a normal desktop
+   (they arrive as XF86Launch7/8).
+
+`media-volume` asks lms-kontrol over D-Bus. lms-kontrol counts as active when it plays and no other player
+started later, or when nothing plays and LMS played last. Then it changes the LMS volume and shows Plasma's
+volume bubble. Otherwise the script triggers KDE's own "volume up/down", so the system volume behaves exactly
+as with the keyboard keys. One D-Bus call, no Python start: fast enough for a wheel.
+
+## Settings
+
+`~/.config/lms-kontrol/lms-kontrol.ini`, written by the setup dialog; see
+[`config.example.ini`](config.example.ini). Log: `~/.local/state/lms-kontrol/lms-kontrol.log`.
+
+**Password-protected server:** enter the user name in the setup dialog. The password is never written to a
+file; lms-kontrol reads it from the desktop's Secret Service (KWallet, KeePassXC, GNOME Keyring) with
+`secret-tool` (package `libsecret-tools`):
+
+```sh
+secret-tool store --label="lms-kontrol" service lms-kontrol host <server> user <name>
+```
+
+## Limitations
+
+- Server discovery uses a UDP broadcast and only works in the server's own subnet; elsewhere enter the address.
+- Favorites folders are shown but not opened (top level only); use the web interface for them.
+- Seeking within a track is not offered.
+- Scrolling over the tray icon does nothing: Qt's tray icon does not report wheel events.
+
+## Development
+
+```sh
+python3 -m unittest discover -s tests     # protocol, settings, window (offscreen)
+ruff check . lms-kontrol
+shellcheck install.sh uninstall.sh extras/media-volume
+./lms-kontrol -v                          # run from the checkout, log to the terminal
+```
+
+How it works: [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md).
+
+## License
+
+[GPL-3.0-or-later](LICENSE). © 2026 mpvd
+
+This is an independent project, not affiliated with the Lyrion project. Squeezebox is a trademark of Logitech.

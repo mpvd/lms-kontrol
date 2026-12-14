@@ -1,0 +1,321 @@
+# SPDX-FileCopyrightText: 2026 mpvd
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""The running program: server connection, window, tray, MPRIS and the control interface."""
+
+from __future__ import annotations
+
+import logging
+import signal
+import sys
+
+from PyQt6.QtCore import QTimer
+from PyQt6.QtGui import QAction, QIcon
+from PyQt6.QtWidgets import QApplication, QMenu, QSystemTrayIcon
+
+from . import APP_NAME, protocol
+from . import config as config_module
+from .desktop import Activity, Mpris, Osd, register_control
+from .i18n import tr
+from .ui.icons import icon
+from .model import Favorites, Player
+from .net import Artwork, Events, Rpc
+
+log = logging.getLogger(__name__)
+
+
+class Application:
+    def __init__(self, args):
+        self.args = args
+        self.qt = QApplication(sys.argv[:1])
+        self.qt.setApplicationName(APP_NAME)
+        self.qt.setDesktopFileName(APP_NAME)
+        self.qt.setQuitOnLastWindowClosed(False)
+        self.quitting = False
+        self.config = config_module.load(args.config)
+        self.rpc = Rpc(self.qt)
+        self.events = Events(self.qt)
+        self.artwork = Artwork(self.rpc, self.qt)
+        self.player = Player(self.rpc, self.events, self.qt)
+        self.favorites = Favorites(self.rpc, self.events, self.qt)
+        self.osd = Osd()
+        self.window = None
+        self.tray = None
+        self.activity = None
+        self.mpris = None
+        self._track_no = 0
+        self._track_key = None
+
+    # --- start ------------------------------------------------------------------------------------------------------
+    def run(self) -> int:
+        if not register_control(self, self.qt):
+            from .desktop import call_running
+            call_running(["show"])
+            log.info("Already running; showed the other window")
+            return 0
+        if not self.config.configured or self.args.setup:
+            if not self.open_setup(first=True):
+                return 0
+        self.activity = Activity(self.qt)
+        self.mpris = Mpris(self, self.qt)
+        self.player.changed.connect(self._on_player_changed)
+        self.rpc.online_changed.connect(lambda _online: self._update_tray())
+
+        from .ui.window import MainWindow
+        self.window = MainWindow(self)
+        self.player.players_changed.connect(self._update_tray_menu)
+        self.favorites.changed.connect(self._update_tray_menu)
+        self._setup_tray()
+        self.connect_server()
+
+        if not (self.tray_enabled() and (self.config.start_hidden or self.args.hidden)):
+            self.window.show()
+        # let Ctrl+C in a terminal end the program cleanly
+        signal.signal(signal.SIGINT, lambda *_: self.quit())
+        signal.signal(signal.SIGTERM, lambda *_: self.quit())
+        self._signal_timer = QTimer(self.qt, interval=500, timeout=lambda: None)
+        self._signal_timer.start()
+        return self.qt.exec()
+
+    def connect_server(self) -> None:
+        cfg = self.config
+        password = config_module.password(cfg)
+        self.rpc.configure(cfg.base_url, cfg.user, password)
+        self.events.start(cfg.host, cfg.cli_port, cfg.user, password)
+        self.player.set_player(cfg.player_id)
+        self.favorites.reload()
+        if self.window:
+            self.window.browser.load_home()
+
+    def open_setup(self, first: bool = False) -> bool:
+        from .ui.setup import SetupDialog
+        dialog = SetupDialog(self.config, self.window)
+        if not dialog.exec():
+            return False
+        old = (self.config.host, self.config.port, self.config.user, self.config.player_id)
+        self.config = dialog.result_config
+        config_module.save(self.config)
+        if not first:
+            if old != (self.config.host, self.config.port, self.config.user, self.config.player_id):
+                self.connect_server()
+            self._setup_tray()
+        return True
+
+    def choose_player(self, player_id: str, name: str) -> None:
+        self.config.player_id = player_id
+        self.config.player_name = name
+        config_module.save(self.config)
+        self.player.set_player(player_id)
+        if self.window:
+            self.window.browser.load_home()
+        self._update_tray_menu()
+
+    def tray_enabled(self) -> bool:
+        return bool(self.config.tray and QSystemTrayIcon.isSystemTrayAvailable())
+
+    def quit(self) -> None:
+        self.quitting = True
+        self.events.stop()
+        if self.window:
+            self.window.close()
+        if self.tray:
+            self.tray.hide()
+        self.qt.quit()
+
+    def show_window(self) -> None:
+        if not self.window:
+            return
+        self.window.show()
+        self.window.raise_()
+        self.window.activateWindow()
+
+    def toggle_window(self) -> None:
+        if self.window and self.window.isVisible() and self.window.isActiveWindow():
+            self.window.hide()
+        else:
+            self.show_window()
+
+    # --- tray --------------------------------------------------------------------------------------------------------
+    def _setup_tray(self) -> None:
+        if not self.tray_enabled():
+            if self.tray:
+                self.tray.hide()
+            return
+        if self.tray is None:
+            self.tray = QSystemTrayIcon(self._icon(), self.qt)
+            self.tray.activated.connect(self._on_tray)
+            # The menu is built once; only the two submenus change. Rebuilding it while Plasma shows it
+            # confuses the D-Bus menu export.
+            menu = self._tray_menu = QMenu()
+            menu.addAction(icon("window"), tr("Show window"), self.show_window)
+            menu.addSeparator()
+            menu.addAction(icon("media-playback-start"), tr("Play/Pause"), self.player.toggle)
+            menu.addAction(icon("media-skip-forward"), tr("Next"), lambda: self.next(1))
+            menu.addAction(icon("media-skip-backward"), tr("Previous"), lambda: self.next(-1))
+            self._favorites_menu = menu.addMenu(icon("starred-symbolic", "bookmarks"), tr("Favorites"))
+            self._players_menu = menu.addMenu(icon("speaker", "audio-speakers"), tr("Player"))
+            menu.addSeparator()
+            menu.addAction(icon("configure"), tr("Settings…"), self.open_setup)
+            menu.addAction(icon("application-exit"), tr("Quit"), self.quit)
+            self.tray.setContextMenu(menu)
+            self._tray_disabled = None
+        self._update_tray_menu()
+        self._update_tray()
+        self.tray.show()
+
+    def _icon(self) -> QIcon:
+        return icon(APP_NAME, "audio-x-generic")
+
+    def _on_tray(self, reason) -> None:
+        if reason == QSystemTrayIcon.ActivationReason.Trigger:
+            self.toggle_window()
+        elif reason == QSystemTrayIcon.ActivationReason.MiddleClick:
+            self.player.toggle()
+
+    def _update_tray(self) -> None:
+        if not self.tray:
+            return
+        main, sub = self.player.headline()
+        if self.rpc.online is False:
+            tip = tr("Server offline")
+        else:
+            tip = "\n".join(part for part in (main or tr("Not playing"), sub,
+                                              tr("Volume {volume} %", volume=self.player.volume)) if part)
+        self.tray.setToolTip(f"{self.config.player_name or APP_NAME}\n{tip}")
+        disabled = bool(self.rpc.online is False or (self.player.status and not self.player.connected))
+        if disabled != self._tray_disabled:
+            self._tray_disabled = disabled
+            picture = self._icon()
+            if disabled:
+                picture = QIcon(picture.pixmap(64, 64, QIcon.Mode.Disabled))
+            self.tray.setIcon(picture)
+
+    def _update_tray_menu(self) -> None:
+        if not self.tray:
+            return
+        favorites = self._favorites_menu
+        favorites.clear()
+        for index, fav in enumerate(self.favorites.items):
+            if fav.get("isaudio"):
+                favorites.addAction(str(fav.get("name") or "?"), lambda i=index: self.play_favorite(i))
+        players = self._players_menu
+        players.clear()
+        for player in self.player.players:
+            action = QAction(str(player.get("name") or "?"), players, checkable=True)
+            action.setChecked(player.get("playerid") == self.config.player_id)
+            action.triggered.connect(lambda _c=False, p=player: self.choose_player(p.get("playerid"), p.get("name", "")))
+            players.addAction(action)
+
+    # --- player actions --------------------------------------------------------------------------------------------
+    def next(self, direction: int) -> None:
+        """Next/previous: favorites while a favorite or radio plays, else tracks."""
+        player = self.player
+        target = protocol.skip_target(self.favorites.items, player.url, player.station, player.remote,
+                                      player.tracks, direction)
+        if target is None:
+            return
+        kind, value = target
+        if kind == "favorite":
+            self.play_favorite(value)
+        else:
+            player.skip_track(value)
+
+    def play_favorite(self, index: int) -> None:
+        if not (0 <= index < len(self.favorites.items)):
+            return
+        self.favorites.play(self.config.player_id, index, lambda _r: self.player.refresh())
+        if self.config.osd:
+            self.osd.text(str(self.favorites.items[index].get("name") or ""), "media-playback-start")
+
+    def set_volume(self, value: int) -> None:
+        self.player.set_volume(value)
+
+    def volume_key(self, direction: str) -> bool:
+        if direction not in ("up", "down") or not self.player.player_id or not self.activity \
+                or not self.activity.lms_is_active():
+            return False
+        step = self.config.volume_step if direction == "up" else -self.config.volume_step
+        volume = self.player.change_volume(step)
+        if self.config.osd:
+            self.osd.volume(volume, self.config.player_name or "LMS")
+        return True
+
+    def add_favorite(self, candidate: dict) -> None:
+        self.favorites.add(candidate["url"], candidate["title"], candidate.get("icon"), candidate.get("type"))
+        if self.config.osd:
+            self.osd.text(tr("Added to favorites: {name}", name=candidate["title"]), "starred-symbolic")
+
+    def add_current_favorite(self) -> None:
+        player = self.player
+        if not player.url:
+            return
+        title = player.station or player.title or player.url
+        self.add_favorite({"url": player.url, "title": title, "icon": player.track.get("artwork_url"),
+                           "type": "audio"})
+
+    def run_command(self, words: list[str]) -> str:
+        if not words:
+            return "error: no command"
+        command, rest = words[0], words[1:]
+        player = self.player
+        if command == "toggle":
+            player.toggle()
+        elif command == "play":
+            player.play()
+        elif command == "pause":
+            player.pause()
+        elif command == "stop":
+            player.stop()
+        elif command == "next":
+            self.next(1)
+        elif command == "prev":
+            self.next(-1)
+        elif command == "show":
+            self.show_window()
+        elif command == "volume-key":
+            return "handled" if self.volume_key(rest[0] if rest else "") else "not handled"
+        elif command == "vol":
+            if not rest:
+                return str(player.volume)
+            value = rest[0]
+            try:
+                if value[:1] in "+-":
+                    volume = player.change_volume(int(value))
+                else:
+                    player.set_volume(int(value))
+                    volume = player.volume
+            except ValueError:
+                return f"error: invalid volume {value}"
+            if self.config.osd:
+                self.osd.volume(volume, self.config.player_name or "LMS")
+        elif command == "status":
+            main, sub = player.headline()
+            return " – ".join(part for part in (player.mode, main, sub, f"{player.volume} %") if part)
+        else:
+            return f"error: unknown command {command}"
+        return ""
+
+    # --- MPRIS --------------------------------------------------------------------------------------------------------
+    def mpris_identity(self) -> str:
+        return f"LMS – {self.config.player_name}" if self.config.player_name else "LMS"
+
+    def mpris_state(self) -> dict:
+        player = self.player
+        status = {"play": "Playing", "pause": "Paused"}.get(player.mode, "Stopped")
+        main, sub = player.headline()
+        key = (player.url, main, player.artist, player.album, player.artwork(300))
+        if key != self._track_key:
+            self._track_key = key
+            self._track_no += 1
+        art = self.rpc.url(player.artwork(300))
+        artists = [player.artist] if player.artist else ([player.station] if player.station else [])
+        metadata = Mpris.metadata(self._track_no, main, artists, player.album or player.station, art,
+                                  player.duration, player.url)
+        return {"PlaybackStatus": status, "Metadata": metadata, "_meta_key": key, "Volume": player.volume / 100.0,
+                "Position": player.elapsed * 1_000_000}
+
+    def _on_player_changed(self) -> None:
+        if self.activity:
+            self.activity.set_lms_status({"play": "Playing", "pause": "Paused"}.get(self.player.mode, "Stopped"))
+        if self.mpris:
+            self.mpris.update()
+        self._update_tray()
