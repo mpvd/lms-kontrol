@@ -1,6 +1,6 @@
 # SPDX-FileCopyrightText: 2026 mpvd
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""The user's own entry points: extra tabs and shortcuts on the start page of "Browse".
+"""The user's own entry points: extra tabs and shortcuts on the start page of the "Home" tab.
 
 An entry point is {"title", "node"} for a folder of the server's home menu (e.g. "radios"), or
 {"title", "action", "input"} for anything that opens a list (an app, My Stations, a search …).

@@ -2,7 +2,6 @@
  "_name": "Español (Beta)",
  "Now playing": "Reproduciendo",
  "Favorites": "Favoritos",
- "Browse": "Explorar",
  "Queue": "Cola",
  "Play": "Reproducir",
  "Play/Pause": "Reproducir/Pausa",
@@ -68,5 +67,6 @@
  "Language": "Idioma",
  "Automatic (system language)": "Automático (idioma del sistema)",
  "The new language is used after restarting lms-kontrol.": "El nuevo idioma se aplica tras reiniciar lms-kontrol.",
- "No stream found to save.": "No se encontró ninguna emisora para guardar."
+ "No stream found to save.": "No se encontró ninguna emisora para guardar.",
+ "My Music": "Mi música"
 }

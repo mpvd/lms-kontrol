@@ -44,11 +44,14 @@ class Level:
 class Browser(QWidget):
     message = pyqtSignal(str)
 
-    def __init__(self, app, spec: dict | None = None, parent=None):
-        """spec None: the server's home menu. Otherwise a saved entry point (see layout.py) as root."""
+    def __init__(self, app, spec: dict | None = None, parent=None, builtin: bool = False):
+        """spec None: the server's home menu. Otherwise an entry point (see layout.py) as root.
+
+        builtin: a fixed tab of the window (e.g. My Music), never saved in the layout."""
         super().__init__(parent)
         self.app = app
         self.spec = spec
+        self.builtin = builtin
         self._serial = itertools.count(1)
         self._stack: list[Level] = []
 
@@ -101,7 +104,7 @@ class Browser(QWidget):
             if not root.input:
                 self._load(root)
         else:
-            self._stack = [Level(spec.get("title", "") if spec else tr("Browse"), self._root_items())]
+            self._stack = [Level(spec.get("title", "") if spec else tr("Home"), self._root_items())]
             self._show_level()
 
     def _root_items(self) -> list[dict]:
@@ -115,7 +118,7 @@ class Browser(QWidget):
     def _on_home(self) -> None:
         if self.spec and self.spec.get("action"):
             return
-        root = Level(self._stack[0].title if self._stack else tr("Browse"), self._root_items())
+        root = Level(self._stack[0].title if self._stack else tr("Home"), self._root_items())
         if len(self._stack) <= 1:
             self._stack = [root]
             self._show_level()
@@ -193,7 +196,7 @@ class Browser(QWidget):
         level = self.level
         self.back.setEnabled(len(self._stack) > 1)
         self.home.setEnabled(len(self._stack) > 1)
-        self.title.setText(level.title if level else tr("Browse"))
+        self.title.setText(level.title if level else tr("Home"))
         searching = bool(level and level.input)
         self.search.setVisible(searching)
         if searching:

@@ -2,7 +2,6 @@
  "_name": "Deutsch",
  "Now playing": "Läuft",
  "Favorites": "Favoriten",
- "Browse": "Durchsuchen",
  "Queue": "Warteschlange",
  "Play": "Abspielen",
  "Play/Pause": "Abspielen/Pause",
@@ -15,7 +14,7 @@
  "Settings…": "Einstellungen …",
  "Quit": "Beenden",
  "Back": "Zurück",
- "Home": "Start",
+ "Home": "Home",
  "Search…": "Suchen …",
  "Loading…": "Lädt …",
  "Nothing here.": "Hier ist nichts.",
@@ -68,5 +67,6 @@
  "Language": "Sprache",
  "Automatic (system language)": "Automatisch (Systemsprache)",
  "The new language is used after restarting lms-kontrol.": "Die neue Sprache gilt nach einem Neustart von lms-kontrol.",
- "No stream found to save.": "Kein Sender zum Speichern gefunden."
+ "No stream found to save.": "Kein Sender zum Speichern gefunden.",
+ "My Music": "Meine Musik"
 }

@@ -30,7 +30,8 @@ class WindowTest(unittest.TestCase):
             for index in range(window.tabs.count()):
                 window.tabs.setCurrentIndex(index)
                 app.qt.processEvents()
-            self.assertEqual(window.tabs.count(), 3)
+            self.assertEqual(window.tabs.count(), 4)
+            self.assertEqual(window._custom_specs(), [])     # the built-in My Music tab is never saved
             state = app.mpris_state()
             self.assertEqual(state["PlaybackStatus"], "Stopped")
             self.assertEqual(app.run_command(["nonsense"])[:5], "error")

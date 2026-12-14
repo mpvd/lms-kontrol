@@ -2,7 +2,6 @@
  "_name": "Français (Beta)",
  "Now playing": "Lecture en cours",
  "Favorites": "Favoris",
- "Browse": "Parcourir",
  "Queue": "File d’attente",
  "Play": "Lire",
  "Play/Pause": "Lecture/Pause",
@@ -68,5 +67,6 @@
  "Language": "Langue",
  "Automatic (system language)": "Automatique (langue du système)",
  "The new language is used after restarting lms-kontrol.": "La nouvelle langue s’applique après le redémarrage de lms-kontrol.",
- "No stream found to save.": "Aucune station à enregistrer."
+ "No stream found to save.": "Aucune station à enregistrer.",
+ "My Music": "Ma musique"
 }

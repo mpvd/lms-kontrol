@@ -2,7 +2,6 @@
  "_name": "English",
  "Now playing": "Now playing",
  "Favorites": "Favorites",
- "Browse": "Browse",
  "Queue": "Queue",
  "Play": "Play",
  "Play/Pause": "Play/Pause",
@@ -68,5 +67,6 @@
  "Language": "Language",
  "Automatic (system language)": "Automatic (system language)",
  "The new language is used after restarting lms-kontrol.": "The new language is used after restarting lms-kontrol.",
- "No stream found to save.": "No stream found to save."
+ "No stream found to save.": "No stream found to save.",
+ "My Music": "My Music"
 }

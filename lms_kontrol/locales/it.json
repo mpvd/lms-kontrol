@@ -2,7 +2,6 @@
  "_name": "Italiano (Beta)",
  "Now playing": "In riproduzione",
  "Favorites": "Preferiti",
- "Browse": "Sfoglia",
  "Queue": "Coda",
  "Play": "Riproduci",
  "Play/Pause": "Riproduci/Pausa",
@@ -15,7 +14,7 @@
  "Settings…": "Impostazioni…",
  "Quit": "Esci",
  "Back": "Indietro",
- "Home": "Inizio",
+ "Home": "Home",
  "Search…": "Cerca…",
  "Loading…": "Caricamento…",
  "Nothing here.": "Niente qui.",
@@ -68,5 +67,6 @@
  "Language": "Lingua",
  "Automatic (system language)": "Automatica (lingua di sistema)",
  "The new language is used after restarting lms-kontrol.": "La nuova lingua si applica dopo il riavvio di lms-kontrol.",
- "No stream found to save.": "Nessuna emittente da salvare."
+ "No stream found to save.": "Nessuna emittente da salvare.",
+ "My Music": "La mia musica"
 }

@@ -45,10 +45,12 @@ class MainWindow(QMainWindow):
         self.tabs.tabBar().tabMoved.connect(lambda *_: self._save_tabs())
         self.favorites = FavoritesView(app)
         self.browser = Browser(app)
+        self.my_music = Browser(app, {"title": tr("My Music"), "node": "myMusic"}, builtin=True)
         self.now = NowPlaying(app)
         self.tabs.addTab(self.favorites, icon("starred-symbolic", "bookmarks"),
                          tr("Favorites"))
-        self.tabs.addTab(self.browser, icon("folder-music", "folder"), tr("Browse"))
+        self.tabs.addTab(self.browser, icon("go-home", "user-home"), tr("Home"))
+        self.tabs.addTab(self.my_music, icon("folder-music", "folder"), tr("My Music"))
         self.tabs.addTab(self.now, icon("media-playback-start"), tr("Now playing"))
         for spec in app.layout.tabs:
             self.add_custom_tab(spec)
@@ -101,7 +103,7 @@ class MainWindow(QMainWindow):
             self.tabs.setCurrentIndex(index)
 
     def _custom_specs(self) -> list[dict]:
-        return [b.spec for b in self.browsers() if b.spec]
+        return [b.spec for b in self.browsers() if b.spec and not b.builtin]
 
     def _save_tabs(self) -> None:
         self.app.save_tabs(self._custom_specs())
@@ -109,7 +111,7 @@ class MainWindow(QMainWindow):
     def _tab_menu(self, position) -> None:
         index = self.tabs.tabBar().tabAt(position)
         widget = self.tabs.widget(index) if index >= 0 else None
-        if not isinstance(widget, Browser) or not widget.spec:
+        if not isinstance(widget, Browser) or not widget.spec or widget.builtin:
             return
         menu = QMenu(self)
         rename = menu.addAction(icon("edit-rename"), tr("Rename…"))
