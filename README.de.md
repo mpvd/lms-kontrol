@@ -70,7 +70,7 @@ an den LMS, solange er spielt, an Audacious, solange das spielt.
 
 **Lautstärketasten** schickt Plasma immer an die Systemlautstärke. Für ein Rad, das dem aktiven Player folgt:
 
-1. Der Haken in den Einstellungen (oder `./install.sh --shortcuts`) legt die Tasten F16 und F17 (in KDE angezeigt als *Launch (9)* und *Launch (A)*) auf `media-volume up` / `down`
+1. Der Haken in den Einstellungen (oder `./install.sh --shortcuts`) legt die Tasten F16 und F17 (in KDE angezeigt als *Launch (7)* und *Launch (8)*) auf `media-volume up` / `down`
    (sichtbar und änderbar in Systemeinstellungen → Kurzbefehle → Befehle).
 2. Das Rad z. B. mit [input-remapper](https://github.com/sezanzeb/input-remapper) auf **F16** (lauter) und
    **F17** (leiser) legen. Diese Tasten sind auf einem normalen Desktop frei (sie kommen als XF86Launch7/8 an).

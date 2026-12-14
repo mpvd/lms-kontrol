@@ -2,9 +2,10 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """KDE global shortcuts for a mouse wheel (or any keys): F16 → media-volume up, F17 → media-volume down.
 
-F16/F17 (sent by tools like input-remapper) arrive as the keysyms XF86Launch7/8 and are unused on a normal desktop.
-Careful: Qt numbers these keys differently (XF86Launch0 is Qt's Key_Launch2), so XF86Launch7/8 are Qt's
-Key_Launch9 / Key_LaunchA, shown by KDE as "Launch (9)" and "Launch (A)".
+F16/F17 (sent by tools like input-remapper) arrive as the keysyms XF86Launch7/8, which Qt and KDE call
+"Launch (7)" and "Launch (8)" (checked on Plasma 6). They are unused on a normal desktop.
+The shortcuts must be set with setShortcut(…, SetPresent): setForeignShortcut stores the key, but kglobalaccel keeps
+the action inactive, so the key does nothing while invokeShortcut still works.
 The shortcuts are ordinary KDE "command" shortcuts: they show up and can be changed in System Settings → Shortcuts.
 """
 
@@ -20,8 +21,8 @@ from PyQt6.QtCore import QCoreApplication, QMetaType, Qt
 from PyQt6.QtDBus import QDBusArgument, QDBusConnection, QDBusInterface, QDBusMessage
 
 ENTRIES = (
-    ("lms-kontrol-volume-up.desktop", "up", Qt.Key.Key_Launch9, "Media volume up (lms-kontrol)"),
-    ("lms-kontrol-volume-down.desktop", "down", Qt.Key.Key_LaunchA, "Media volume down (lms-kontrol)"),
+    ("lms-kontrol-volume-up.desktop", "up", Qt.Key.Key_Launch7, "Media volume up (lms-kontrol)"),
+    ("lms-kontrol-volume-down.desktop", "down", Qt.Key.Key_Launch8, "Media volume down (lms-kontrol)"),
 )
 
 
@@ -58,6 +59,16 @@ def enabled() -> bool:
 def _strings(values: list[str]) -> QDBusArgument:
     argument = QDBusArgument()
     argument.add(list(values), QMetaType.Type.QStringList.value)
+    return argument
+
+
+SET_PRESENT = 2
+NO_AUTOLOAD = 4
+
+
+def _uint(value: int) -> QDBusArgument:
+    argument = QDBusArgument()
+    argument.add(int(value), QMetaType.Type.UInt.value)
     return argument
 
 
@@ -102,7 +113,9 @@ def set_enabled(register: bool) -> bool:
                 f"Name={label}\nExec={script_path()} {direction}\nIcon=audio-volume-high\n"
                 "NoDisplay=true\nX-KDE-GlobalAccel-CommandShortcut=true\n", encoding="utf-8")
             ok &= _check(accel.call("doRegister", _strings(action_id)), "register")
-            ok &= _check(accel.call("setForeignShortcut", _strings(action_id), _ints([key.value])), "set shortcut")
+            # flags: SetPresent (2) | NoAutoloading (4) - the action is active and gets exactly this key
+            flags = _uint(SET_PRESENT | NO_AUTOLOAD)
+            ok &= _check(accel.call("setShortcut", _strings(action_id), _ints([key.value]), flags), "set shortcut")
         else:
             ok &= _check(accel.call("unregister", file_name, "_launch"), "unregister")
             desktop.unlink(missing_ok=True)
@@ -117,5 +130,6 @@ def main(register: bool) -> int:
         print("KDE global shortcuts (kglobalaccel) are not available.", file=sys.stderr)
         return 1
     ok = set_enabled(register)
-    print("KDE shortcuts " + ("set: F16 = Launch (9) → volume up, F17 = Launch (A) → volume down" if register else "removed"))
+    done = "set: F16 = Launch (7) → volume up, F17 = Launch (8) → volume down" if register else "removed"
+    print(f"KDE shortcuts {done}")
     return 0 if ok else 1

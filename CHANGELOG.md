@@ -15,9 +15,9 @@
 - Built-in tabs can be switched off in the settings; the KDE volume shortcuts can be switched on there too.
 - Folder icons for music folders and folders without their own picture (they had a play icon); "My Apps"
   shows its icon.
-- Fix: the volume shortcuts listened to the wrong keys. Qt calls XF86Launch7/8 (F16/F17) "Launch (9)" and
-  "Launch (A)"; they were registered as "Launch (7)/(8)", which are F14/F15. Run the settings checkbox (or
-  `lms-kontrol --register-shortcuts`) once more to move them.
+- Fix: the volume shortcuts (F16/F17 = "Launch (7)/(8)") were stored but stayed inactive in kglobalaccel, so the
+  wheel did nothing. They are now set as present (setShortcut with SetPresent). Tick the setting off and on again
+  (or run `lms-kontrol --register-shortcuts`) once.
 - Now playing: sleep timer (15–120 min or end of song, time left on the button), track position, year, genre
   and format; the volume knob sits at the bottom of the column; more space below the tab bar.
 - Tray click also hides the window when the click on the panel took the focus away from it just before.

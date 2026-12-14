@@ -48,3 +48,6 @@ Actions whose `nextWindow` is `nowPlaying`, `parent`, `refresh` … are commands
 - Never test the KDE shortcut code with a plain `QDBusInterface("org.kde.kglobalaccel", …)` under
   `dbus-run-session`: it D-Bus-activates a second kglobalaccel on the private bus, which shares the real
   `kglobalshortcutsrc`. `shortcuts.available()` therefore only asks whether the service is already registered.
+- KDE command shortcuts: `setForeignShortcut` stores the key but leaves the action inactive (`Component.isActive`
+  is false), so pressing the key does nothing although `invokeShortcut` works. Use `setShortcut` with the flags
+  SetPresent | NoAutoloading. F16/F17 are XF86Launch7/8, which Qt calls Key_Launch7/8 ("Launch (7)/(8)").
