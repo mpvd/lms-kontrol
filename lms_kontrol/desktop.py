@@ -18,6 +18,8 @@ log = logging.getLogger(__name__)
 
 MPRIS_ROOT = "org.mpris.MediaPlayer2"
 MPRIS_PLAYER = "org.mpris.MediaPlayer2.Player"
+LOOP_STATUS = {0: "None", 1: "Track", 2: "Playlist"}           # LMS "playlist repeat" → MPRIS
+LOOP_MODES = {name: mode for mode, name in LOOP_STATUS.items()}
 
 
 def _string_list(values: list[str]) -> QDBusArgument:
@@ -88,7 +90,13 @@ class MprisPlayer(QDBusAbstractAdaptor):
 
     @pyqtProperty(str)
     def LoopStatus(self):
-        return "None"
+        return self._app.mpris_state()["LoopStatus"]
+
+    @LoopStatus.setter
+    def LoopStatus(self, value):
+        mode = LOOP_MODES.get(str(value))
+        if mode is not None:
+            self._app.player.set_repeat(mode)
 
     @pyqtProperty(float)
     def Rate(self):
@@ -96,7 +104,14 @@ class MprisPlayer(QDBusAbstractAdaptor):
 
     @pyqtProperty(bool)
     def Shuffle(self):
-        return False
+        return self._app.mpris_state()["Shuffle"]
+
+    @Shuffle.setter
+    def Shuffle(self, value):
+        # MPRIS knows on/off only; "on" keeps LMS's album shuffle if that is already chosen
+        player = self._app.player
+        if bool(value) != bool(player.shuffle):
+            player.set_shuffle(1 if value else 0)
 
     @pyqtProperty("QVariantMap")
     def Metadata(self):
@@ -140,7 +155,7 @@ class MprisPlayer(QDBusAbstractAdaptor):
 
     @pyqtProperty(bool)
     def CanSeek(self):
-        return False
+        return self._app.mpris_state()["CanSeek"]
 
     @pyqtProperty(bool)
     def CanControl(self):
@@ -171,12 +186,22 @@ class MprisPlayer(QDBusAbstractAdaptor):
         self._app.player.play()
 
     @pyqtSlot("qlonglong")
-    def Seek(self, _offset):
-        pass
+    def Seek(self, offset):
+        player = self._app.player
+        if player.can_seek:
+            target = player.elapsed + offset / 1_000_000
+            if target > player.duration:
+                self._app.next(1)                      # as the MPRIS spec asks: past the end means next track
+            else:
+                player.seek(max(0.0, target))
 
     @pyqtSlot(QDBusObjectPath, "qlonglong")
-    def SetPosition(self, _track, _position):
-        pass
+    def SetPosition(self, track, position):
+        player = self._app.player
+        current = self._app.mpris_state()["Metadata"].get("mpris:trackid")
+        if player.can_seek and current is not None and track.path() == current.path() \
+                and 0 <= position <= player.duration * 1_000_000:
+            player.seek(position / 1_000_000)
 
     @pyqtSlot(str)
     def OpenUri(self, _uri):
@@ -226,13 +251,24 @@ class Mpris(QObject):
             return
         state = self._app.mpris_state()
         changed = {}
-        for key in ("PlaybackStatus", "Volume"):
+        for key in ("PlaybackStatus", "Volume", "Shuffle", "LoopStatus", "CanSeek"):
             if self._last.get(key) != state[key]:
                 changed[key] = state[key]          # PyQt wraps each value in a variant itself
-        if self._last.get("_meta_key") != state["_meta_key"]:
+        new_track = self._last.get("_meta_key") != state["_meta_key"]
+        if new_track:
             changed["Metadata"] = state["Metadata"]
-        self._last = {"PlaybackStatus": state["PlaybackStatus"], "Volume": state["Volume"],
-                      "_meta_key": state["_meta_key"]}
+        # a jump inside the same track (seek bar, another remote): tell Plasma, it extrapolates the position itself
+        now = time.monotonic()
+        expected = self._last.get("_position")
+        if expected is not None and not new_track:
+            if self._last.get("PlaybackStatus") == "Playing":
+                expected += (now - self._last.get("_when", now)) * 1_000_000
+            if abs(state["Position"] - expected) > 2_000_000:
+                seeked = QDBusMessage.createSignal(MPRIS_PATH, MPRIS_PLAYER, "Seeked")
+                seeked.setArguments([_int64(round(state["Position"]))])
+                self._bus.send(seeked)
+        self._last = {key: state[key] for key in ("PlaybackStatus", "Volume", "Shuffle", "LoopStatus", "CanSeek")}
+        self._last.update({"_meta_key": state["_meta_key"], "_position": state["Position"], "_when": now})
         if changed:
             message = QDBusMessage.createSignal(MPRIS_PATH, "org.freedesktop.DBus.Properties", "PropertiesChanged")
             message.setArguments([MPRIS_PLAYER, changed, _string_list([])])

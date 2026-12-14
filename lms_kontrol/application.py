@@ -14,7 +14,7 @@ from PyQt6.QtWidgets import QApplication, QMenu, QSystemTrayIcon
 
 from . import APP_NAME, protocol
 from . import config as config_module
-from .desktop import Activity, Mpris, Osd, register_control
+from .desktop import LOOP_STATUS, Activity, Mpris, Osd, register_control
 from .i18n import tr
 from .ui.icons import icon
 from .layout import Layout
@@ -391,7 +391,8 @@ class Application:
         metadata = Mpris.metadata(self._track_no, main, artists, player.album or player.station, art,
                                   player.duration, player.url)
         return {"PlaybackStatus": status, "Metadata": metadata, "_meta_key": key, "Volume": player.volume / 100.0,
-                "Position": player.elapsed * 1_000_000}
+                "Position": player.elapsed * 1_000_000, "Shuffle": bool(player.shuffle),
+                "LoopStatus": LOOP_STATUS.get(player.repeat, "None"), "CanSeek": player.can_seek}
 
     def _on_player_changed(self) -> None:
         if self.activity:
