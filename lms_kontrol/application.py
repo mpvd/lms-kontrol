@@ -8,7 +8,7 @@ import logging
 import signal
 import sys
 
-from PyQt6.QtCore import QTimer
+from PyQt6.QtCore import Qt, QTimer
 from PyQt6.QtGui import QAction, QIcon
 from PyQt6.QtWidgets import QApplication, QMenu, QSystemTrayIcon
 
@@ -17,7 +17,8 @@ from . import config as config_module
 from .desktop import Activity, Mpris, Osd, register_control
 from .i18n import tr
 from .ui.icons import icon
-from .model import Favorites, Player
+from .layout import Layout
+from .model import Favorites, HomeMenu, Player
 from .net import Artwork, Events, Rpc
 
 log = logging.getLogger(__name__)
@@ -37,6 +38,8 @@ class Application:
         self.artwork = Artwork(self.rpc, self.qt)
         self.player = Player(self.rpc, self.events, self.qt)
         self.favorites = Favorites(self.rpc, self.events, self.qt)
+        self.home_menu = HomeMenu(self.rpc, self.qt)
+        self.layout = Layout()
         self.osd = Osd()
         self.window = None
         self.tray = None
@@ -44,6 +47,7 @@ class Application:
         self.mpris = None
         self._track_no = 0
         self._track_key = None
+        self._hide_timer = QTimer(self.qt, singleShot=True, interval=300, timeout=self._finish_hide)
 
     # --- start ------------------------------------------------------------------------------------------------------
     def run(self) -> int:
@@ -84,8 +88,9 @@ class Application:
         self.events.start(cfg.host, cfg.cli_port, cfg.user, password)
         self.player.set_player(cfg.player_id)
         self.favorites.reload()
+        self.home_menu.load(cfg.player_id)
         if self.window:
-            self.window.browser.load_home()
+            self.window.reset_browsers()
 
     def open_setup(self, first: bool = False) -> bool:
         from .ui.setup import SetupDialog
@@ -106,8 +111,9 @@ class Application:
         self.config.player_name = name
         config_module.save(self.config)
         self.player.set_player(player_id)
+        self.home_menu.load(player_id)
         if self.window:
-            self.window.browser.load_home()
+            self.window.reset_browsers()
         self._update_tray_menu()
 
     def tray_enabled(self) -> bool:
@@ -128,15 +134,57 @@ class Application:
     def show_window(self) -> None:
         if not self.window:
             return
+        self._hide_timer.stop()
+        if self.window.isMinimized():
+            self.window.showNormal()
         self.window.show()
         self.window.raise_()
         self.window.activateWindow()
 
-    def toggle_window(self) -> None:
-        if self.window and self.window.isVisible() and self.window.isActiveWindow():
+    def hide_to_tray(self) -> None:
+        """Minimise first, then hide: KWin then plays its minimise animation instead of the close effect."""
+        if not self.window or not self.window.isVisible():
+            return
+        if self.window.isMinimized():
             self.window.hide()
+            return
+        self.window.showMinimized()
+        self._hide_timer.start()
+
+    def _finish_hide(self) -> None:
+        if self.window and self.window.isMinimized():
+            self.window.hide()
+            self.window.setWindowState(self.window.windowState() & ~Qt.WindowState.WindowMinimized)
+
+    def toggle_window(self) -> None:
+        if self.window and self.window.isVisible() and not self.window.isMinimized():
+            self.hide_to_tray()
         else:
             self.show_window()
+
+    # --- own tabs and start page shortcuts ---------------------------------------------------------------------------
+    def add_tab(self, spec: dict) -> None:
+        self.layout.tabs.append(spec)
+        self.layout.save()
+        if self.window:
+            self.window.add_custom_tab(spec, select=True)
+
+    def save_tabs(self, specs: list[dict]) -> None:
+        self.layout.tabs = specs
+        self.layout.save()
+
+    def add_home_shortcut(self, spec: dict) -> None:
+        if any(entry == spec for entry in self.layout.home):
+            return
+        self.layout.home.append(spec)
+        self.layout.save()
+        self.home_menu.changed.emit()
+
+    def remove_home_shortcut(self, index: int) -> None:
+        if 0 <= index < len(self.layout.home):
+            del self.layout.home[index]
+            self.layout.save()
+            self.home_menu.changed.emit()
 
     # --- tray --------------------------------------------------------------------------------------------------------
     def _setup_tray(self) -> None:

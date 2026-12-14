@@ -44,11 +44,12 @@ class Level:
 class Browser(QWidget):
     message = pyqtSignal(str)
 
-    def __init__(self, app, parent=None):
+    def __init__(self, app, spec: dict | None = None, parent=None):
+        """spec None: the server's home menu. Otherwise a saved entry point (see layout.py) as root."""
         super().__init__(parent)
         self.app = app
+        self.spec = spec
         self._serial = itertools.count(1)
-        self._home: list[dict] = []
         self._stack: list[Level] = []
 
         self.back = QToolButton(icon=icon("go-previous"), toolTip=tr("Back"), autoRaise=True)
@@ -82,19 +83,44 @@ class Browser(QWidget):
         self.list.itemActivated.connect(self._on_activated)
         self.list.customContextMenuRequested.connect(self._on_context_menu)
         self.list.verticalScrollBar().valueChanged.connect(self._maybe_more)
-        self._show_level()
+        app.home_menu.changed.connect(self._on_home)
+        self.reset()
 
-    # --- home menu ------------------------------------------------------------------------------------------------
-    def load_home(self) -> None:
-        if not self.app.player.player_id:
-            return
-        self.app.rpc.request(self.app.player.player_id, ["menu", 0, 1000, "direct:1"], self._on_home)
+    # --- root level ------------------------------------------------------------------------------------------------
+    @property
+    def _home(self) -> list[dict]:
+        return self.app.home_menu.items
 
-    def _on_home(self, result: dict) -> None:
-        self._home = [item for item in (result.get("item_loop") or []) if isinstance(item, dict)]
-        if len(self._stack) <= 1:
-            self._stack = [Level(tr("Browse"), self._children("home"))]
+    def reset(self) -> None:
+        """Start again at the root (after a player change or a changed layout)."""
+        spec = self.spec
+        if spec and spec.get("action"):
+            root = Level(spec.get("title", ""), action=spec["action"], input=spec.get("input"))
+            self._stack = [root]
             self._show_level()
+            if not root.input:
+                self._load(root)
+        else:
+            self._stack = [Level(spec.get("title", "") if spec else tr("Browse"), self._root_items())]
+            self._show_level()
+
+    def _root_items(self) -> list[dict]:
+        if self.spec:
+            return self._children(self.spec.get("node", ""))
+        shortcuts = [{"text": entry.get("title", ""), "_shortcut": entry, "_index": index,
+                      "icon": entry.get("icon")}
+                     for index, entry in enumerate(self.app.layout.home)]
+        return shortcuts + self._children("home")
+
+    def _on_home(self) -> None:
+        if self.spec and self.spec.get("action"):
+            return
+        root = Level(self._stack[0].title if self._stack else tr("Browse"), self._root_items())
+        if len(self._stack) <= 1:
+            self._stack = [root]
+            self._show_level()
+        else:
+            self._stack[0] = root           # shown again when the user goes back
 
     def _children(self, node: str) -> list[dict]:
         children = [item for item in self._home
@@ -125,6 +151,34 @@ class Browser(QWidget):
     def go_home(self) -> None:
         del self._stack[1:]
         self._show_level()
+
+    def open_spec(self, spec: dict) -> None:
+        if self.level:
+            self.level.scroll = self.list.verticalScrollBar().value()
+        if spec.get("action"):
+            self.open_action(spec.get("title", ""), spec["action"], spec.get("input"))
+        else:
+            self._stack.append(Level(spec.get("title", ""), self._children(spec.get("node", ""))))
+            self._show_level()
+
+    def spec_for(self, item: dict) -> dict | None:
+        """A saved entry point for an item that opens a list, or None (for tracks, stations …)."""
+        if item.get("_shortcut"):
+            return dict(item["_shortcut"])
+        title = protocol.first_line(item)
+        picture = item.get("icon") or item.get("icon-id")
+        if self.level and self.level.action is None and (item.get("isANode") or self._has_children(item.get("id"))):
+            return {"title": title, "node": item.get("id"), "icon": picture}
+        action = protocol.click_action(item, self.level.base if self.level else None)
+        if not action:
+            return None
+        if protocol.needs_input(item):
+            spec = item.get("input") if isinstance(item.get("input"), dict) else {}
+            return {"title": title, "action": action, "input": {"title": spec.get("title") or title},
+                    "icon": picture}
+        if protocol.is_listing(action) and item.get("type") not in ("audio",):
+            return {"title": title, "action": action, "icon": picture}
+        return None
 
     def open_action(self, title: str, action: dict, input_spec: dict | None = None) -> None:
         if self.level:
@@ -170,7 +224,8 @@ class Browser(QWidget):
         widget_item = QListWidgetItem(text)
         widget_item.setData(ROLE, item)
         playable = item.get("type") in ("audio", "playlist") or item.get("goAction") == "play"
-        browsable = item.get("isANode") or self._has_children(item.get("id")) or item.get("hasitems") \
+        browsable = item.get("_shortcut") or item.get("isANode") or self._has_children(item.get("id")) \
+            or item.get("hasitems") \
             or item.get("type") in ("link", "directory", "search") or protocol.needs_input(item)
         if not protocol.click_action(item, self.level.base if self.level else None) and not browsable:
             widget_item.setFlags(widget_item.flags() & ~Qt.ItemFlag.ItemIsSelectable)
@@ -256,6 +311,9 @@ class Browser(QWidget):
             self.activate(item)
 
     def activate(self, item: dict) -> None:
+        if item.get("_shortcut"):
+            self.open_spec(item["_shortcut"])
+            return
         title = protocol.first_line(item)
         node_id = item.get("id")
         if self.level and self.level.action is None and (item.get("isANode") or self._has_children(node_id)):
@@ -312,6 +370,20 @@ class Browser(QWidget):
         if candidate:
             entry = QAction(icon("starred-symbolic"), tr("Add to favorites"), menu)
             entry.triggered.connect(lambda _c=False, c=candidate: self.app.add_favorite(c))
+            menu.addAction(entry)
+        spec = self.spec_for(item)
+        if item.get("_shortcut"):
+            menu.addSeparator()
+            entry = QAction(icon("list-remove"), tr("Remove from start page"), menu)
+            entry.triggered.connect(lambda _c=False, i=item["_index"]: self.app.remove_home_shortcut(i))
+            menu.addAction(entry)
+        elif spec:
+            menu.addSeparator()
+            entry = QAction(icon("tab-new"), tr("Open as own tab"), menu)
+            entry.triggered.connect(lambda _c=False, sp=spec: self.app.add_tab(sp))
+            menu.addAction(entry)
+            entry = QAction(icon("go-home"), tr("Show on start page"), menu)
+            entry.triggered.connect(lambda _c=False, sp=spec: self.app.add_home_shortcut(sp))
             menu.addAction(entry)
         more = protocol.resolve_action(item, base, "more")
         if more:

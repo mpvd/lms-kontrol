@@ -228,9 +228,9 @@ class Mpris(QObject):
         changed = {}
         for key in ("PlaybackStatus", "Volume"):
             if self._last.get(key) != state[key]:
-                changed[key] = QDBusVariant(state[key])
+                changed[key] = state[key]          # PyQt wraps each value in a variant itself
         if self._last.get("_meta_key") != state["_meta_key"]:
-            changed["Metadata"] = QDBusVariant(state["Metadata"])
+            changed["Metadata"] = state["Metadata"]
         self._last = {"PlaybackStatus": state["PlaybackStatus"], "Volume": state["Volume"],
                       "_meta_key": state["_meta_key"]}
         if changed:

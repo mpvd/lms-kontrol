@@ -31,6 +31,9 @@ Actions whose `nextWindow` is `nowPlaying`, `parent`, `refresh` … are commands
 
 - A Qt signal named `event` on a `QObject` subclass shadows `QObject.event()` – Qt then fails with
   "native Qt signal is not callable" whenever an event arrives.
+- Values in a `PropertiesChanged` dict must be plain Python values: PyQt wraps each in a variant itself, and a
+  `QDBusVariant` on top becomes a variant inside a variant, which Plasma silently ignores.
+- Hiding a window makes KWin play its close effect (e.g. "fall apart"); minimise first, hide afterwards.
 - PyQt turns Python lists into D-Bus `av`. MPRIS needs `as` (`xesam:artist`, `PropertiesChanged`) and KGlobalAccel
   needs `as`/`ai`: build them with `QDBusArgument`.
 - Rebuilding a tray context menu (incl. its submenus) while Plasma shows it makes the D-Bus menu export complain;

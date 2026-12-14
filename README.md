@@ -55,6 +55,7 @@ On the first start a dialog asks for the server and the player. Later: the gear 
 | Tray icon | left click: show/hide the window, middle click: play/pause, right click: menu with favorites and player choice |
 | Favorites tab | double-click plays; drag to sort; right click: rename/delete; <kbd>F2</kbd>, <kbd>Del</kbd> |
 | Browse tab | click opens or plays; right click: play now, play next, add to queue, add to favorites, more |
+| Own tabs and start page | right click on a folder or app (e.g. *My Stations*): *Open as own tab* or *Show on start page*. Tabs can be dragged, renamed and removed (right click on the tab); saved in `~/.config/lms-kontrol/layout.json` |
 | Now playing tab | cover, time, queue (double-click jumps, right click removes) |
 | Window | <kbd>Space</kbd> play/pause, <kbd>Esc</kbd> back/hide, <kbd>Ctrl</kbd>+<kbd>Q</kbd> quit |
 

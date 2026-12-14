@@ -53,6 +53,7 @@ Beim ersten Start fragt ein Dialog nach Server und Player. Später: Zahnrad-Knop
 | Symbol im Systemabschnitt | Linksklick: Fenster ein/aus, Mittelklick: Abspielen/Pause, Rechtsklick: Menü mit Favoriten und Player-Wahl |
 | Favoriten | Doppelklick spielt; Ziehen sortiert; Rechtsklick: umbenennen/löschen; <kbd>F2</kbd>, <kbd>Entf</kbd> |
 | Durchsuchen | Klick öffnet oder spielt; Rechtsklick: jetzt abspielen, als Nächstes, anhängen, zu Favoriten, mehr |
+| Eigene Reiter und Startseite | Rechtsklick auf einen Ordner oder eine App (z. B. *My Stations*): *Als eigenen Reiter öffnen* oder *Auf der Startseite anzeigen*. Reiter lassen sich verschieben, umbenennen und entfernen (Rechtsklick auf den Reiter); gespeichert in `~/.config/lms-kontrol/layout.json` |
 | Läuft | Cover, Zeit, Warteschlange (Doppelklick springt, Rechtsklick entfernt) |
 | Fenster | <kbd>Leertaste</kbd> Abspielen/Pause, <kbd>Esc</kbd> zurück/verbergen, <kbd>Strg</kbd>+<kbd>Q</kbd> beenden |
 

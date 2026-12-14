@@ -315,3 +315,22 @@ class Favorites(QObject):
 
     def contains_url(self, url: str) -> bool:
         return any((item.get("url") or "").rstrip("/") == url.rstrip("/") for item in self.items if url)
+
+
+class HomeMenu(QObject):
+    """The server's home menu for the chosen player (folders, apps, radio, search …), shared by all browsers."""
+
+    changed = pyqtSignal()
+
+    def __init__(self, rpc: Rpc, parent=None):
+        super().__init__(parent)
+        self.rpc = rpc
+        self.items: list[dict] = []
+
+    def load(self, player_id: str) -> None:
+        if player_id:
+            self.rpc.request(player_id, ["menu", 0, 1000, "direct:1"], self._on_menu)
+
+    def _on_menu(self, result: dict) -> None:
+        self.items = [item for item in (result.get("item_loop") or []) if isinstance(item, dict)]
+        self.changed.emit()

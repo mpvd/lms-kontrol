@@ -4,10 +4,10 @@
 
 from __future__ import annotations
 
-from PyQt6.QtCore import QSettings, Qt
+from PyQt6.QtCore import QSettings, QSize, Qt
 from PyQt6.QtGui import QKeySequence, QShortcut
-from PyQt6.QtWidgets import (QComboBox, QFrame, QHBoxLayout, QLabel, QMainWindow, QTabWidget, QToolButton,
-                             QVBoxLayout, QWidget)
+from PyQt6.QtWidgets import (QComboBox, QFrame, QHBoxLayout, QInputDialog, QLabel, QMainWindow, QMenu, QTabWidget,
+                             QToolButton, QVBoxLayout, QWidget)
 
 from ..i18n import tr
 from .icons import icon
@@ -25,8 +25,10 @@ class MainWindow(QMainWindow):
 
         self.player_box = QComboBox(toolTip=tr("Player"))
         self.player_box.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToContents)
-        self.power = QToolButton(icon=icon("system-shutdown"), toolTip=tr("Power"), checkable=True,
-                                 autoRaise=True)
+        self.power = QToolButton(icon=icon("system-shutdown"), text=tr("Power"), toolTip=tr("Power"),
+                                 checkable=True, iconSize=QSize(24, 24),
+                                 toolButtonStyle=Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
+        self.power.setMinimumHeight(34)
         self.state = QLabel()
         self.state.setEnabled(False)
         self.settings_button = QToolButton(icon=icon("configure"), toolTip=tr("Settings…"), autoRaise=True)
@@ -38,7 +40,10 @@ class MainWindow(QMainWindow):
         header.addWidget(self.state)
         header.addWidget(self.settings_button)
 
-        self.tabs = QTabWidget(documentMode=True)
+        self.tabs = QTabWidget(documentMode=True, movable=True)
+        self.tabs.tabBar().setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
+        self.tabs.tabBar().customContextMenuRequested.connect(self._tab_menu)
+        self.tabs.tabBar().tabMoved.connect(lambda *_: self._save_tabs())
         self.favorites = FavoritesView(app)
         self.browser = Browser(app)
         self.now = NowPlaying(app)
@@ -46,6 +51,8 @@ class MainWindow(QMainWindow):
                          tr("Favorites"))
         self.tabs.addTab(self.browser, icon("folder-music", "folder"), tr("Browse"))
         self.tabs.addTab(self.now, icon("media-playback-start"), tr("Now playing"))
+        for spec in app.layout.tabs:
+            self.add_custom_tab(spec)
         self.bar = ControlBar(app)
         line = QFrame(frameShape=QFrame.Shape.HLine, frameShadow=QFrame.Shadow.Sunken)
 
@@ -67,7 +74,7 @@ class MainWindow(QMainWindow):
                   context=Qt.ShortcutContext.WindowShortcut)
         QShortcut(QKeySequence("Ctrl+Q"), self, activated=app.quit)
         QShortcut(QKeySequence(Qt.Key.Key_Escape), self, activated=self.escape)
-        QShortcut(QKeySequence(QKeySequence.StandardKey.Back), self, activated=self.browser.go_back)
+        QShortcut(QKeySequence(QKeySequence.StandardKey.Back), self, activated=self.go_back)
 
         settings = QSettings("lms-kontrol", "window")
         geometry = settings.value("geometry")
@@ -79,11 +86,58 @@ class MainWindow(QMainWindow):
         self.update_players()
         self.update_state()
 
+    # --- own tabs -------------------------------------------------------------------------------------------------
+    def browsers(self) -> list[Browser]:
+        return [self.tabs.widget(i) for i in range(self.tabs.count()) if isinstance(self.tabs.widget(i), Browser)]
+
+    def reset_browsers(self) -> None:
+        for browser in self.browsers():
+            browser.reset()
+
+    def add_custom_tab(self, spec: dict, select: bool = False) -> None:
+        browser = Browser(self.app, spec)
+        index = self.tabs.addTab(browser, icon("folder-music", "folder"), spec.get("title", "?"))
+        self.tabs.setTabToolTip(index, spec.get("title", ""))
+        if select:
+            self.tabs.setCurrentIndex(index)
+
+    def _custom_specs(self) -> list[dict]:
+        return [b.spec for b in self.browsers() if b.spec]
+
+    def _save_tabs(self) -> None:
+        self.app.save_tabs(self._custom_specs())
+
+    def _tab_menu(self, position) -> None:
+        index = self.tabs.tabBar().tabAt(position)
+        widget = self.tabs.widget(index) if index >= 0 else None
+        if not isinstance(widget, Browser) or not widget.spec:
+            return
+        menu = QMenu(self)
+        rename = menu.addAction(icon("edit-rename"), tr("Rename…"))
+        remove = menu.addAction(icon("tab-close", "list-remove"), tr("Remove tab"))
+        chosen = menu.exec(self.tabs.tabBar().mapToGlobal(position))
+        if chosen is rename:
+            name, ok = QInputDialog.getText(self, tr("Rename tab"), tr("New name:"), text=self.tabs.tabText(index))
+            if ok and name.strip():
+                widget.spec["title"] = name.strip()
+                self.tabs.setTabText(index, name.strip())
+                self._save_tabs()
+        elif chosen is remove:
+            self.tabs.removeTab(index)
+            widget.deleteLater()
+            self._save_tabs()
+
+    def go_back(self) -> None:
+        current = self.tabs.currentWidget()
+        if isinstance(current, Browser):
+            current.go_back()
+
     def escape(self) -> None:
-        if self.tabs.currentWidget() is self.browser and len(self.browser._stack) > 1:
-            self.browser.go_back()
+        current = self.tabs.currentWidget()
+        if isinstance(current, Browser) and len(current._stack) > 1:
+            current.go_back()
         elif self.app.close_to_tray():
-            self.hide()
+            self.app.hide_to_tray()
 
     def update_players(self) -> None:
         self.player_box.blockSignals(True)
@@ -124,7 +178,7 @@ class MainWindow(QMainWindow):
         settings.setValue("tab", self.tabs.currentIndex())
         if self.app.close_to_tray() and not self.app.quitting:
             event.ignore()
-            self.hide()
+            self.app.hide_to_tray()
         else:
             event.accept()
             self.app.quit()
