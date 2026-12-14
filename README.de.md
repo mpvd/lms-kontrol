@@ -46,7 +46,6 @@ Beim ersten Start fragt ein Dialog nach Server und Player. Später: Zahnrad-Knop
 | Lautstärke und Sendername einblenden | Plasma-Bildschirmanzeige |
 | Lautstärke-Schritt | je Radraste bzw. `vol +`/`vol -` |
 | In der Mediensteuerung von KDE anzeigen | MPRIS an oder aus: Plasma-Medien-Widget, Sperrbildschirm und Medientasten |
-| Mausrad/Zusatztasten steuern die LMS-Lautstärke | legt die unten beschriebenen KDE-Kurzbefehle an bzw. entfernt sie (wie `install.sh --shortcuts`) |
 | Reiter | eingebaute Reiter ein- oder ausblenden; mindestens einer bleibt |
 
 ## Bedienung
@@ -71,7 +70,7 @@ an den LMS, solange er spielt, an Audacious, solange das spielt.
 
 **Lautstärketasten** schickt Plasma immer an die Systemlautstärke. Für ein Rad, das dem aktiven Player folgt:
 
-1. Der Haken in den Einstellungen (oder `./install.sh --shortcuts`) legt die Tasten F16 und F17 (in KDE angezeigt als *Launch (7)* und *Launch (8)*) auf `media-volume up` / `down`
+1. `./install.sh --shortcuts` (oder `lms-kontrol --register-shortcuts`) legt die Tasten F16 und F17 (in KDE angezeigt als *Launch (7)* und *Launch (8)*) auf `media-volume up` / `down`
    (sichtbar und änderbar in Systemeinstellungen → Kurzbefehle → Befehle).
 2. Das Rad z. B. mit [input-remapper](https://github.com/sezanzeb/input-remapper) auf **F16** (lauter) und
    **F17** (leiser) legen. Diese Tasten sind auf einem normalen Desktop frei (sie kommen als XF86Launch7/8 an).

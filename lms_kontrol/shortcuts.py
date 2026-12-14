@@ -121,7 +121,23 @@ def set_enabled(register: bool) -> bool:
             desktop.unlink(missing_ok=True)
     if shutil.which("kbuildsycoca6"):
         subprocess.run(["kbuildsycoca6"], capture_output=True, check=False)
+    if register and not _all_set(accel):
+        # seen once: right after an unregister, one of the two did not arrive; a second round fixes it
+        for file_name, _direction, key, label in ENTRIES:
+            action_id = _strings([file_name, "_launch", label, label])
+            accel.call("doRegister", action_id)
+            accel.call("setShortcut", action_id, _ints([key.value]), _uint(SET_PRESENT | NO_AUTOLOAD))
+        ok = ok and _all_set(accel)
     return ok
+
+
+def _all_set(accel: QDBusInterface) -> bool:
+    for file_name, _direction, key, label in ENTRIES:
+        reply = accel.call("shortcut", _strings([file_name, "_launch", label, label]))
+        arguments = reply.arguments()
+        if reply.type() == QDBusMessage.MessageType.ErrorMessage or not arguments or key.value not in arguments[0]:
+            return False
+    return True
 
 
 def main(register: bool) -> int:

@@ -12,7 +12,7 @@ from PyQt6.QtWidgets import (QCheckBox, QComboBox, QDialog, QDialogButtonBox, QF
                              QVBoxLayout)
 
 from .. import config as config_module
-from .. import i18n, session, shortcuts
+from .. import i18n, session
 from ..i18n import tr
 from .icons import icon
 from ..net import Discovery, Rpc
@@ -84,16 +84,6 @@ class SetupDialog(QDialog):
                                checked=cfg.mpris,
                                toolTip=tr("Uses MPRIS. Switched off, the media keys and Plasma's media widget "
                                           "no longer control lms-kontrol."))
-        self.volume_keys = QCheckBox(tr("Mouse wheel / extra keys control the LMS volume (KDE shortcuts)"),
-                                     toolTip=tr("Keys F16 and F17 (e.g. from input-remapper) run "
-                                                "media-volume: LMS volume while lms-kontrol is the active player, "
-                                                "else the system volume."))
-        self._volume_keys_before = None
-        if shortcuts.available():
-            self._volume_keys_before = shortcuts.enabled()
-            self.volume_keys.setChecked(self._volume_keys_before)
-        else:
-            self.volume_keys.setEnabled(False)
         self.tab_boxes = {}
         tabs_box = QGroupBox(tr("Tabs"))
         tabs_layout = QHBoxLayout(tabs_box)
@@ -113,7 +103,6 @@ class SetupDialog(QDialog):
         options.addRow(self.pin)
         options.addRow(self.osd)
         options.addRow(self.mpris)
-        options.addRow(self.volume_keys)
         options.addRow(tr("Volume step"), self.step)
         options.addRow(tr("Language"), self.language)
 
@@ -233,9 +222,6 @@ class SetupDialog(QDialog):
         cfg.player_name = player.get("name", "")
         cfg.show_in = self.show_in.currentData()
         cfg.hidden_tabs = ",".join(name for name, box in self.tab_boxes.items() if not box.isChecked())
-        if self._volume_keys_before is not None and self.volume_keys.isChecked() != self._volume_keys_before:
-            if not shortcuts.set_enabled(self.volume_keys.isChecked()):
-                QMessageBox.warning(self, tr("lms-kontrol – Settings"), tr("The KDE shortcuts could not be changed."))
         cfg.close_to_tray = self.close_to_tray.isChecked()
         cfg.start_hidden = self.hidden.isChecked()
         if self.autostart.isChecked() != session.autostart_enabled():

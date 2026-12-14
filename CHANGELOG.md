@@ -12,15 +12,18 @@
 - Setting "Show in": tray and task bar, tray only (KWin window rule) or task bar only; replaces "tray".
 - Now playing: volume knob as in Squeezer (with quieter / mute / louder), shuffle and repeat, seek bar with
   elapsed and remaining time; the queue is shorter.
-- Built-in tabs can be switched off in the settings; the KDE volume shortcuts can be switched on there too.
+- Built-in tabs can be switched off in the settings.
 - Folder icons for music folders and folders without their own picture (they had a play icon); "My Apps"
   shows its icon.
+- The volume shortcut checkbox is gone again (it broke "volume down" once); `--register-shortcuts` checks
+  that both shortcuts arrived and retries once.
+- CI on a fixed Ubuntu 24.04 image.
 - Setting: show in the desktop's media controls (MPRIS) on or off, at once. New command `lms-kontrol quit`
   (uninstall.sh uses it, so it works with MPRIS switched off).
 - MPRIS: shuffle, repeat (LoopStatus) and seeking work from Plasma's media controls; jumps send `Seeked`.
 - Fix: the volume shortcuts (F16/F17 = "Launch (7)/(8)") were stored but stayed inactive in kglobalaccel, so the
-  wheel did nothing. They are now set as present (setShortcut with SetPresent). Tick the setting off and on again
-  (or run `lms-kontrol --register-shortcuts`) once.
+  wheel did nothing. They are now set as present (setShortcut with SetPresent). Run `lms-kontrol --register-shortcuts`
+  once.
 - Now playing: sleep timer (15–120 min or end of song, time left on the button), track position, year, genre
   and format; the volume knob sits at the bottom of the column; more space below the tab bar.
 - Tray click also hides the window when the click on the panel took the focus away from it just before.
