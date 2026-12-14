@@ -45,6 +45,7 @@ Beim ersten Start fragt ein Dialog nach Server und Player. Später: Zahnrad-Knop
 | An die Fensterleiste anheften | Starter in Plasmas Fensterleiste (vorher wird die Leisten-Konfiguration gesichert) |
 | Lautstärke und Sendername einblenden | Plasma-Bildschirmanzeige |
 | Lautstärke-Schritt | je Radraste bzw. `vol +`/`vol -` |
+| In der Mediensteuerung von KDE anzeigen | MPRIS an oder aus: Plasma-Medien-Widget, Sperrbildschirm und Medientasten |
 | Mausrad/Zusatztasten steuern die LMS-Lautstärke | legt die unten beschriebenen KDE-Kurzbefehle an bzw. entfernt sie (wie `install.sh --shortcuts`) |
 | Reiter | eingebaute Reiter ein- oder ausblenden; mindestens einer bleibt |
 

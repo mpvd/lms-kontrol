@@ -98,5 +98,7 @@
  "In {minutes} min": "In {minutes} min",
  "At the end of this song": "At the end of this song",
  "Sleep in {time}": "Sleep in {time}",
- "Switch the player off after a while": "Switch the player off after a while"
+ "Switch the player off after a while": "Switch the player off after a while",
+ "Show in the desktop's media controls (media widget, lock screen, media keys)": "Show in the desktop's media controls (media widget, lock screen, media keys)",
+ "Uses MPRIS. Switched off, the media keys and Plasma's media widget no longer control lms-kontrol.": "Uses MPRIS. Switched off, the media keys and Plasma's media widget no longer control lms-kontrol."
 }

@@ -15,6 +15,8 @@
 - Built-in tabs can be switched off in the settings; the KDE volume shortcuts can be switched on there too.
 - Folder icons for music folders and folders without their own picture (they had a play icon); "My Apps"
   shows its icon.
+- Setting: show in the desktop's media controls (MPRIS) on or off, at once. New command `lms-kontrol quit`
+  (uninstall.sh uses it, so it works with MPRIS switched off).
 - MPRIS: shuffle, repeat (LoopStatus) and seeking work from Plasma's media controls; jumps send `Seeked`.
 - Fix: the volume shortcuts (F16/F17 = "Launch (7)/(8)") were stored but stayed inactive in kglobalaccel, so the
   wheel did nothing. They are now set as present (setShortcut with SetPresent). Tick the setting off and on again

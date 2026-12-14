@@ -62,6 +62,7 @@ class Application:
                 return 0
         self.activity = Activity(self.qt)
         self.mpris = Mpris(self, self.qt)
+        self.mpris.set_enabled(self.config.mpris)
         self.player.changed.connect(self._on_player_changed)
         self.rpc.online_changed.connect(lambda _online: self._update_tray())
 
@@ -108,6 +109,9 @@ class Application:
             self._setup_tray()
             if self.window:
                 self.window.apply_tab_visibility()
+            if self.mpris:
+                self.mpris.set_enabled(self.config.mpris)
+                self.mpris.update()
         self.apply_show_in()
         return True
 
@@ -351,6 +355,8 @@ class Application:
             self.next(-1)
         elif command == "show":
             self.show_window()
+        elif command == "quit":
+            QTimer.singleShot(0, self.quit)            # answer the D-Bus call first
         elif command == "volume-key":
             return "handled" if self.volume_key(rest[0] if rest else "") else "not handled"
         elif command == "vol":

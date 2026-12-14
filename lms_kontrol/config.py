@@ -35,6 +35,7 @@ class Config:
     close_to_tray: bool = True
     start_hidden: bool = False
     osd: bool = True
+    mpris: bool = True               # show up in the desktop's media controls (MPRIS)
     language: str = "auto"
     hidden_tabs: str = ""            # built-in tabs the user switched off: favorites, home, music, playing
     volume_step: int = 3
@@ -65,7 +66,8 @@ BUILTIN_TABS = ("favorites", "home", "music", "playing")
 _SECTIONS = {
     "host": "server", "port": "server", "cli_port": "server", "user": "server",
     "player_id": "player", "player_name": "player",
-    "show_in": "ui", "close_to_tray": "ui", "start_hidden": "ui", "osd": "ui", "language": "ui", "hidden_tabs": "ui",
+    "show_in": "ui", "close_to_tray": "ui", "start_hidden": "ui", "osd": "ui", "mpris": "ui", "language": "ui",
+    "hidden_tabs": "ui",
     "volume_step": "control",
 }
 

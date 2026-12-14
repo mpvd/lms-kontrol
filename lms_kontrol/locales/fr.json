@@ -98,5 +98,7 @@
  "In {minutes} min": "Dans {minutes} min",
  "At the end of this song": "À la fin de ce titre",
  "Sleep in {time}": "Arrêt dans {time}",
- "Switch the player off after a while": "Éteindre le lecteur après un moment"
+ "Switch the player off after a while": "Éteindre le lecteur après un moment",
+ "Show in the desktop's media controls (media widget, lock screen, media keys)": "Afficher dans les contrôles multimédia du bureau (widget, écran de verrouillage, touches multimédia)",
+ "Uses MPRIS. Switched off, the media keys and Plasma's media widget no longer control lms-kontrol.": "Utilise MPRIS. Désactivé, les touches multimédia et le widget de Plasma ne contrôlent plus lms-kontrol."
 }

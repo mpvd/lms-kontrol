@@ -98,5 +98,7 @@
  "In {minutes} min": "In {minutes} min",
  "At the end of this song": "Am Ende dieses Titels",
  "Sleep in {time}": "Aus in {time}",
- "Switch the player off after a while": "Den Player nach einer Weile ausschalten"
+ "Switch the player off after a while": "Den Player nach einer Weile ausschalten",
+ "Show in the desktop's media controls (media widget, lock screen, media keys)": "In der Mediensteuerung von KDE anzeigen (Medien-Widget, Sperrbildschirm, Medientasten)",
+ "Uses MPRIS. Switched off, the media keys and Plasma's media widget no longer control lms-kontrol.": "Nutzt MPRIS. Ausgeschaltet steuern die Medientasten und das Plasma-Medien-Widget lms-kontrol nicht mehr."
 }

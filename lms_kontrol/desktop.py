@@ -241,10 +241,24 @@ class Mpris(QObject):
         MprisRoot(self._root_object, app)
         MprisPlayer(self._root_object, app)
         self._last: dict = {}
-        self.ok = (self._bus.registerObject(MPRIS_PATH, self._root_object)
-                   and self._bus.registerService(MPRIS_SERVICE))
-        if not self.ok:
-            log.warning("MPRIS service %s not available (another instance?)", MPRIS_SERVICE)
+        self.ok = False
+        self.set_enabled(True)
+
+    def set_enabled(self, enabled: bool) -> None:
+        """Appear in (or leave) the desktop's media controls: Plasma's media widget, lock screen, media keys."""
+        if enabled == self.ok:
+            return
+        if enabled:
+            self.ok = (self._bus.registerObject(MPRIS_PATH, self._root_object)
+                       and self._bus.registerService(MPRIS_SERVICE))
+            if not self.ok:
+                log.warning("MPRIS service %s not available (another instance?)", MPRIS_SERVICE)
+                self._bus.unregisterObject(MPRIS_PATH)
+            self._last = {}
+        else:
+            self._bus.unregisterService(MPRIS_SERVICE)
+            self._bus.unregisterObject(MPRIS_PATH)
+            self.ok = False
 
     def update(self) -> None:
         if not self.ok:

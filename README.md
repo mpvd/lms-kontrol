@@ -47,6 +47,7 @@ On the first start a dialog asks for the server and the player. Later: the gear 
 | Pin to the task bar | adds or removes the launcher in Plasma's task manager (panel settings are backed up first) |
 | Show volume bubble and station name | Plasma's on-screen display |
 | Volume step | per wheel step or `vol +`/`vol -` |
+| Show in the desktop's media controls | MPRIS on or off: Plasma's media widget, lock screen and media keys |
 | Mouse wheel / extra keys control the LMS volume | registers the KDE shortcuts described below (same as `install.sh --shortcuts`) |
 | Tabs | switch the built-in tabs on or off; at least one stays |
 

@@ -15,7 +15,7 @@ from . import config as config_module
 
 log = logging.getLogger("lms_kontrol")
 
-COMMANDS = ("toggle", "play", "pause", "stop", "next", "prev", "vol", "volume-key", "show", "status")
+COMMANDS = ("toggle", "play", "pause", "stop", "next", "prev", "vol", "volume-key", "show", "status", "quit")
 COMMAND_HELP = """commands (sent to the running program, or done directly if it does not run):
   toggle | play | pause | stop     playback
   next | prev                      next/previous favorite while a favorite or radio plays, else track
@@ -24,6 +24,7 @@ COMMAND_HELP = """commands (sent to the running program, or done directly if it 
                                    (exit code 1 = not handled, so the caller changes the system volume)
   show                             show the window
   status                           print what plays
+  quit                             end the running program
 """
 
 
@@ -100,6 +101,8 @@ def main(argv=None) -> int:
             return 0
         if args.command[0] in ("volume-key", "show"):
             return 1
+        if args.command[0] == "quit":
+            return 0                                   # nothing runs, nothing to end
         from .oneshot import run
         return run(config_module.load(args.config), args.command)
 

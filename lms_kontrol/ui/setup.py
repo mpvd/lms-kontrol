@@ -80,6 +80,10 @@ class SetupDialog(QDialog):
         for code, name in i18n.available().items():
             self.language.addItem(name, code)
         self.language.setCurrentIndex(max(0, self.language.findData(cfg.language)))
+        self.mpris = QCheckBox(tr("Show in the desktop's media controls (media widget, lock screen, media keys)"),
+                               checked=cfg.mpris,
+                               toolTip=tr("Uses MPRIS. Switched off, the media keys and Plasma's media widget "
+                                          "no longer control lms-kontrol."))
         self.volume_keys = QCheckBox(tr("Mouse wheel / extra keys control the LMS volume (KDE shortcuts)"),
                                      toolTip=tr("Keys F16 and F17 (e.g. from input-remapper) run "
                                                 "media-volume: LMS volume while lms-kontrol is the active player, "
@@ -108,6 +112,7 @@ class SetupDialog(QDialog):
         options.addRow(self.autostart)
         options.addRow(self.pin)
         options.addRow(self.osd)
+        options.addRow(self.mpris)
         options.addRow(self.volume_keys)
         options.addRow(tr("Volume step"), self.step)
         options.addRow(tr("Language"), self.language)
@@ -239,6 +244,7 @@ class SetupDialog(QDialog):
                 and not (cfg.show_in == "tray" and self.pin.isChecked()):
             session.set_pinned(self.pin.isChecked())
         cfg.osd = self.osd.isChecked()
+        cfg.mpris = self.mpris.isChecked()
         cfg.volume_step = self.step.value()
         language = self.language.currentData()
         if language != cfg.language:
