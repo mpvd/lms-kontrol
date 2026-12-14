@@ -181,9 +181,10 @@ class Application:
     def toggle_window(self) -> None:
         """Tray click: an active window goes to the tray, anything else (hidden, minimised, behind others) comes up."""
         window = self.window
-        log.debug("tray toggle: visible=%s minimized=%s active=%s", window and window.isVisible(),
-                  window and window.isMinimized(), window and window.isActiveWindow())
-        if window and window.isVisible() and window.isActiveWindow() and not window.isMinimized():
+        log.debug("tray toggle: visible=%s minimized=%s active=%s recently=%s", window and window.isVisible(),
+                  window and window.isMinimized(), window and window.isActiveWindow(),
+                  window and window.recently_active())
+        if window and window.isVisible() and window.recently_active() and not window.isMinimized():
             self.hide_to_tray()
         else:
             self.show_window()

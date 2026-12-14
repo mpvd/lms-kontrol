@@ -89,8 +89,14 @@
  "Jump to": "Springen zu",
  "Tabs": "Reiter",
  "Mouse wheel / extra keys control the LMS volume (KDE shortcuts)": "Mausrad/Zusatztasten steuern die LMS-Lautstärke (KDE-Kurzbefehle)",
- "Keys Launch7 and Launch8 (F16/F17, e.g. from input-remapper) run media-volume: LMS volume while lms-kontrol is the active player, else the system volume.": "Die Tasten Launch7 und Launch8 (F16/F17, z. B. von input-remapper) starten media-volume: LMS-Lautstärke, solange lms-kontrol der aktive Player ist, sonst die Systemlautstärke.",
+ "Keys F16 and F17 (e.g. from input-remapper) run media-volume: LMS volume while lms-kontrol is the active player, else the system volume.": "Die Tasten F16 und F17 (z. B. von input-remapper) starten media-volume: LMS-Lautstärke, solange lms-kontrol der aktive Player ist, sonst die Systemlautstärke.",
  "The KDE shortcuts could not be changed.": "Die KDE-Kurzbefehle konnten nicht geändert werden.",
  "Shuffle": "Zufall",
- "Repeat": "Wiederholen"
+ "Repeat": "Wiederholen",
+ "Sleep timer": "Sleep-Timer",
+ "Sleep timer off": "Sleep-Timer aus",
+ "In {minutes} min": "In {minutes} min",
+ "At the end of this song": "Am Ende dieses Titels",
+ "Sleep in {time}": "Aus in {time}",
+ "Switch the player off after a while": "Den Player nach einer Weile ausschalten"
 }

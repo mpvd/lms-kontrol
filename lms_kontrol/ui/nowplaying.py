@@ -142,8 +142,20 @@ class NowPlaying(QWidget):
         self.cover = QLabel(alignment=Qt.AlignmentFlag.AlignCenter, minimumSize=QSize(160, 160))
         self.title = QLabel(alignment=Qt.AlignmentFlag.AlignCenter, wordWrap=True)
         self.details = QLabel(alignment=Qt.AlignmentFlag.AlignCenter, wordWrap=True)
-        for label in (self.title, self.details):
+        self.facts = QLabel(alignment=Qt.AlignmentFlag.AlignCenter, wordWrap=True)
+        self.format = QLabel(alignment=Qt.AlignmentFlag.AlignCenter, wordWrap=True)
+        for label in (self.title, self.details, self.facts, self.format):
             label.setTextFormat(Qt.TextFormat.PlainText)
+        for label in (self.facts, self.format):
+            label.setEnabled(False)
+
+        # sleep timer: a button with a menu, showing the time left while it runs
+        self.sleep = QToolButton(icon=icon("chronometer", "player-time", "clock"), autoRaise=True,
+                                 toolButtonStyle=Qt.ToolButtonStyle.ToolButtonTextBesideIcon,
+                                 popupMode=QToolButton.ToolButtonPopupMode.InstantPopup)
+        self.sleep_menu = QMenu(self)
+        self.sleep_menu.aboutToShow.connect(self._fill_sleep_menu)
+        self.sleep.setMenu(self.sleep_menu)
         font = self.title.font()
         font.setPointSizeF(font.pointSizeF() * 1.3)
         font.setBold(True)
@@ -194,11 +206,15 @@ class NowPlaying(QWidget):
         left.addWidget(self.cover)
         left.addWidget(self.title)
         left.addWidget(self.details)
-        left.addSpacing(8)
+        left.addSpacing(6)
+        left.addWidget(self.facts)
+        left.addWidget(self.format)
+        left.addSpacing(6)
+        left.addWidget(self.sleep, 0, Qt.AlignmentFlag.AlignHCenter)
+        left.addStretch()
         left.addWidget(self.dial, 0, Qt.AlignmentFlag.AlignHCenter)
         left.addWidget(self.dial_value)
         left.addLayout(volume_buttons)
-        left.addStretch()
         right = QVBoxLayout()
         right.addLayout(queue_header)
         right.addWidget(self.queue, 1)
@@ -206,6 +222,8 @@ class NowPlaying(QWidget):
         top.addLayout(left, 1)
         top.addLayout(right, 1)
         layout = QVBoxLayout(self)
+        margins = layout.contentsMargins()
+        layout.setContentsMargins(margins.left(), 14, margins.right(), margins.bottom())
         layout.addLayout(top, 1)
         layout.addSpacing(6)
         layout.addLayout(seek_row)
@@ -256,6 +274,11 @@ class NowPlaying(QWidget):
         main, sub = player.headline()
         self.title.setText(main or tr("Not playing"))
         self.details.setText(sub)
+        facts, technical = player.track_facts()
+        self.facts.setText(facts)
+        self.facts.setVisible(bool(facts))
+        self.format.setText(technical)
+        self.format.setVisible(bool(technical))
         if not self.dial.dragging() and not self._volume_timer.isActive():
             self.dial.setValue(player.volume)
             self.dial_value.setText(str(player.volume))
@@ -290,8 +313,32 @@ class NowPlaying(QWidget):
             self.cover.setPixmap(pixmap.scaled(self.COVER, self.COVER, Qt.AspectRatioMode.KeepAspectRatio,
                                                Qt.TransformationMode.SmoothTransformation))
 
+    def _fill_sleep_menu(self) -> None:
+        menu = self.sleep_menu
+        menu.clear()
+        player = self.app.player
+        if player.sleep_remaining:
+            menu.addAction(icon("dialog-cancel", "edit-delete"), tr("Sleep timer off"), lambda: player.set_sleep(0))
+            menu.addSeparator()
+        for minutes in (15, 30, 45, 60, 90, 120):
+            menu.addAction(tr("In {minutes} min", minutes=minutes), lambda m=minutes: player.set_sleep(m * 60))
+        left = player.duration - player.elapsed
+        if player.duration > 0 and left > 1:
+            menu.addSeparator()
+            menu.addAction(tr("At the end of this song"), lambda s=left: player.set_sleep(s))
+
+    def _update_sleep(self) -> None:
+        remaining = self.app.player.sleep_remaining
+        if remaining:
+            self.sleep.setText(tr("Sleep in {time}", time=_clock(remaining)))
+            self.sleep.setToolTip(tr("Sleep timer"))
+        else:
+            self.sleep.setText(tr("Sleep timer"))
+            self.sleep.setToolTip(tr("Switch the player off after a while"))
+
     def _tick(self) -> None:
         player = self.app.player
+        self._update_sleep()
         if self.seek.isSliderDown():
             return
         duration = int(player.duration)

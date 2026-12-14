@@ -89,8 +89,14 @@
  "Jump to": "Jump to",
  "Tabs": "Tabs",
  "Mouse wheel / extra keys control the LMS volume (KDE shortcuts)": "Mouse wheel / extra keys control the LMS volume (KDE shortcuts)",
- "Keys Launch7 and Launch8 (F16/F17, e.g. from input-remapper) run media-volume: LMS volume while lms-kontrol is the active player, else the system volume.": "Keys Launch7 and Launch8 (F16/F17, e.g. from input-remapper) run media-volume: LMS volume while lms-kontrol is the active player, else the system volume.",
+ "Keys F16 and F17 (e.g. from input-remapper) run media-volume: LMS volume while lms-kontrol is the active player, else the system volume.": "Keys F16 and F17 (e.g. from input-remapper) run media-volume: LMS volume while lms-kontrol is the active player, else the system volume.",
  "The KDE shortcuts could not be changed.": "The KDE shortcuts could not be changed.",
  "Shuffle": "Shuffle",
- "Repeat": "Repeat"
+ "Repeat": "Repeat",
+ "Sleep timer": "Sleep timer",
+ "Sleep timer off": "Sleep timer off",
+ "In {minutes} min": "In {minutes} min",
+ "At the end of this song": "At the end of this song",
+ "Sleep in {time}": "Sleep in {time}",
+ "Switch the player off after a while": "Switch the player off after a while"
 }

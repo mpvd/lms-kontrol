@@ -89,8 +89,14 @@
  "Jump to": "Salta a",
  "Tabs": "Schede",
  "Mouse wheel / extra keys control the LMS volume (KDE shortcuts)": "Rotella del mouse / tasti extra regolano il volume LMS (scorciatoie KDE)",
- "Keys Launch7 and Launch8 (F16/F17, e.g. from input-remapper) run media-volume: LMS volume while lms-kontrol is the active player, else the system volume.": "I tasti Launch7 e Launch8 (F16/F17, ad es. da input-remapper) avviano media-volume: volume LMS finché lms-kontrol è il lettore attivo, altrimenti il volume di sistema.",
+ "Keys F16 and F17 (e.g. from input-remapper) run media-volume: LMS volume while lms-kontrol is the active player, else the system volume.": "I tasti F16 e F17 (ad es. da input-remapper) avviano media-volume: volume LMS finché lms-kontrol è il lettore attivo, altrimenti il volume di sistema.",
  "The KDE shortcuts could not be changed.": "Impossibile modificare le scorciatoie KDE.",
  "Shuffle": "Casuale",
- "Repeat": "Ripeti"
+ "Repeat": "Ripeti",
+ "Sleep timer": "Timer di spegnimento",
+ "Sleep timer off": "Disattiva timer",
+ "In {minutes} min": "Tra {minutes} min",
+ "At the end of this song": "Alla fine di questo brano",
+ "Sleep in {time}": "Spegnimento tra {time}",
+ "Switch the player off after a while": "Spegnere il lettore dopo un po'"
 }

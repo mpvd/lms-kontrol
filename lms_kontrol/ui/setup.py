@@ -81,7 +81,7 @@ class SetupDialog(QDialog):
             self.language.addItem(name, code)
         self.language.setCurrentIndex(max(0, self.language.findData(cfg.language)))
         self.volume_keys = QCheckBox(tr("Mouse wheel / extra keys control the LMS volume (KDE shortcuts)"),
-                                     toolTip=tr("Keys Launch7 and Launch8 (F16/F17, e.g. from input-remapper) run "
+                                     toolTip=tr("Keys F16 and F17 (e.g. from input-remapper) run "
                                                 "media-volume: LMS volume while lms-kontrol is the active player, "
                                                 "else the system volume."))
         self._volume_keys_before = None

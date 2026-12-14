@@ -14,7 +14,11 @@ from .net import Events, Rpc
 
 log = logging.getLogger(__name__)
 
-STATUS_TAGS = "tags:aAlcjKNuxrdo"
+STATUS_TAGS = "tags:aAlcjKNuxrdoyTIg"
+FORMATS = {"flc": "FLAC", "mp3": "MP3", "aac": "AAC", "mp4": "AAC", "alc": "ALAC", "ogg": "Ogg Vorbis",
+           "ops": "Opus", "wav": "WAV", "aif": "AIFF", "wma": "WMA", "dsf": "DSD", "dff": "DSD", "ape": "APE",
+           "wvp": "WavPack", "mpc": "Musepack"}
+
 
 
 class Player(QObject):
@@ -218,6 +222,34 @@ class Player(QObject):
             return main, sub
         return self.title, " – ".join(part for part in (self.artist, self.album) if part)
 
+    def track_facts(self) -> tuple[str, str]:
+        """Two short lines for the now playing page: position, year, genre / format, sample rate, bit rate."""
+        track = self.track
+        texts = []
+        if not self.remote and self.tracks > 1 and self.index >= 0:
+            texts.append(f"{self.index + 1} / {self.tracks}")
+        for key in ("year", "genre"):
+            value = str(track.get(key) or "").strip()
+            if value and value != "0":
+                texts.append(value)
+        second = []
+        kind = str(track.get("type") or "").strip()
+        if kind:
+            second.append(FORMATS.get(kind.lower(), kind.upper()))
+        try:
+            rate = float(track.get("samplerate") or 0)
+        except (TypeError, ValueError):
+            rate = 0
+        if rate:
+            second.append(f"{rate / 1000:g} kHz")
+        size = str(track.get("samplesize") or "").strip()
+        if size:
+            second.append(f"{size} bit")
+        bitrate = str(track.get("bitrate") or "").strip()
+        if bitrate and bitrate != "0":
+            second.append(bitrate.replace("kbps", " kbit/s"))
+        return " · ".join(texts), " · ".join(second)
+
     def artwork(self, size: int) -> str | None:
         return protocol.status_artwork(self.track, size)
 
@@ -288,6 +320,22 @@ class Player(QObject):
         self.status["time"] = seconds
         self._status_time = time.monotonic()
         self.command(["time", f"{seconds:.1f}"])
+        self.changed.emit()
+
+    @property
+    def sleep_remaining(self) -> float:
+        """Seconds until the player goes to sleep, 0 if no sleep timer runs."""
+        try:
+            value = float(self.status.get("will_sleep_in") or 0)
+        except (TypeError, ValueError):
+            return 0.0
+        return max(0.0, value - (time.monotonic() - self._status_time)) if value else 0.0
+
+    def set_sleep(self, seconds: float) -> None:
+        seconds = max(0, int(seconds))
+        self.status["will_sleep_in"] = seconds
+        self._status_time = time.monotonic()
+        self.command(["sleep", str(seconds)])
         self.changed.emit()
 
     def set_power(self, on: bool) -> None:

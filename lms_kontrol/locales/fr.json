@@ -89,8 +89,14 @@
  "Jump to": "Aller à",
  "Tabs": "Onglets",
  "Mouse wheel / extra keys control the LMS volume (KDE shortcuts)": "La molette / les touches supplémentaires règlent le volume LMS (raccourcis KDE)",
- "Keys Launch7 and Launch8 (F16/F17, e.g. from input-remapper) run media-volume: LMS volume while lms-kontrol is the active player, else the system volume.": "Les touches Launch7 et Launch8 (F16/F17, p. ex. via input-remapper) lancent media-volume : volume LMS tant que lms-kontrol est le lecteur actif, sinon volume du système.",
+ "Keys F16 and F17 (e.g. from input-remapper) run media-volume: LMS volume while lms-kontrol is the active player, else the system volume.": "Les touches F16 et F17 (p. ex. via input-remapper) lancent media-volume : volume LMS tant que lms-kontrol est le lecteur actif, sinon volume du système.",
  "The KDE shortcuts could not be changed.": "Impossible de modifier les raccourcis KDE.",
  "Shuffle": "Aléatoire",
- "Repeat": "Répéter"
+ "Repeat": "Répéter",
+ "Sleep timer": "Minuterie de veille",
+ "Sleep timer off": "Arrêter la minuterie",
+ "In {minutes} min": "Dans {minutes} min",
+ "At the end of this song": "À la fin de ce titre",
+ "Sleep in {time}": "Arrêt dans {time}",
+ "Switch the player off after a while": "Éteindre le lecteur après un moment"
 }

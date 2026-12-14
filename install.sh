@@ -8,7 +8,7 @@ set -euo pipefail
 usage() {
   cat <<'USAGE'
 Usage: ./install.sh [--shortcuts]
-  --shortcuts   bind the keys Launch7/Launch8 (F16/F17 from input-remapper) to media-volume up/down in KDE,
+  --shortcuts   bind the keys F16/F17 (e.g. from input-remapper) to media-volume up/down in KDE,
                 for a mouse wheel that changes the LMS volume when lms-kontrol plays, else the system volume
 USAGE
 }

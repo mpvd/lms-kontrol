@@ -89,8 +89,14 @@
  "Jump to": "Saltar a",
  "Tabs": "Pestañas",
  "Mouse wheel / extra keys control the LMS volume (KDE shortcuts)": "La rueda del ratón / teclas extra controlan el volumen de LMS (atajos de KDE)",
- "Keys Launch7 and Launch8 (F16/F17, e.g. from input-remapper) run media-volume: LMS volume while lms-kontrol is the active player, else the system volume.": "Las teclas Launch7 y Launch8 (F16/F17, p. ej. de input-remapper) ejecutan media-volume: volumen de LMS mientras lms-kontrol sea el reproductor activo, si no el volumen del sistema.",
+ "Keys F16 and F17 (e.g. from input-remapper) run media-volume: LMS volume while lms-kontrol is the active player, else the system volume.": "Las teclas F16 y F17 (p. ej. de input-remapper) ejecutan media-volume: volumen de LMS mientras lms-kontrol sea el reproductor activo, si no el volumen del sistema.",
  "The KDE shortcuts could not be changed.": "No se pudieron cambiar los atajos de KDE.",
  "Shuffle": "Aleatorio",
- "Repeat": "Repetir"
+ "Repeat": "Repetir",
+ "Sleep timer": "Temporizador",
+ "Sleep timer off": "Desactivar temporizador",
+ "In {minutes} min": "En {minutes} min",
+ "At the end of this song": "Al final de esta canción",
+ "Sleep in {time}": "Apagado en {time}",
+ "Switch the player off after a while": "Apagar el reproductor tras un tiempo"
 }

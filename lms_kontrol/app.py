@@ -55,7 +55,7 @@ def parse_args(argv):
     parser.add_argument("--config", metavar="FILE", help="other settings file")
     parser.add_argument("--lang", metavar="CODE", help="language of the interface: en, de, es, fr, it")
     parser.add_argument("--register-shortcuts", action="store_true",
-                        help="bind the media-volume script to Launch7/Launch8 in KDE (for a mouse wheel)")
+                        help="bind the media-volume script to F16/F17 in KDE (for a mouse wheel)")
     parser.add_argument("--unregister-shortcuts", action="store_true", help="remove those KDE shortcuts again")
     parser.add_argument("--unpin", action="store_true", help=argparse.SUPPRESS)          # used by uninstall.sh
     parser.add_argument("-v", "--verbose", action="store_true", help="more log output")

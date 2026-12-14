@@ -49,7 +49,7 @@ class FavoritesView(QWidget):
         bottom.addWidget(hint, 1)
         bottom.addWidget(self.add_current)
         layout = QVBoxLayout(self)
-        layout.setContentsMargins(0, 0, 0, 0)
+        layout.setContentsMargins(0, 10, 0, 0)
         layout.addWidget(self.list, 1)
         layout.addLayout(bottom)
 

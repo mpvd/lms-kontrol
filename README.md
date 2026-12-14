@@ -80,7 +80,7 @@ control LMS while it plays, and for example Audacious while that plays.
 
 Plasma always sends **volume** keys to the system volume. For a wheel that follows the active player:
 
-1. The settings checkbox (or `./install.sh --shortcuts`) binds the keys *Launch (7)* and *Launch (8)* to `media-volume up` / `down`
+1. The settings checkbox (or `./install.sh --shortcuts`) binds the keys F16 and F17 (KDE shows them as *Launch (9)* and *Launch (A)*) to `media-volume up` / `down`
    (visible and changeable in System Settings → Shortcuts → Commands).
 2. Map your wheel to **F16** (up) and **F17** (down) with a tool like
    [input-remapper](https://github.com/sezanzeb/input-remapper). These keys are unused on a normal desktop

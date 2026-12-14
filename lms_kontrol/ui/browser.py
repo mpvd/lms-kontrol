@@ -74,7 +74,7 @@ class Browser(QWidget):
         top.addWidget(self.home)
         top.addWidget(self.title, 1)
         layout = QVBoxLayout(self)
-        layout.setContentsMargins(0, 0, 0, 0)
+        layout.setContentsMargins(0, 10, 0, 0)
         layout.addLayout(top)
         layout.addWidget(self.search)
         layout.addWidget(self.list, 1)

@@ -1,8 +1,10 @@
 # SPDX-FileCopyrightText: 2026 mpvd
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""KDE global shortcuts for a mouse wheel (or any keys): Launch7 → media-volume up, Launch8 → media-volume down.
+"""KDE global shortcuts for a mouse wheel (or any keys): F16 → media-volume up, F17 → media-volume down.
 
-These keys (XF86Launch7/8, sent as F16/F17 by tools like input-remapper) are unused on a normal desktop.
+F16/F17 (sent by tools like input-remapper) arrive as the keysyms XF86Launch7/8 and are unused on a normal desktop.
+Careful: Qt numbers these keys differently (XF86Launch0 is Qt's Key_Launch2), so XF86Launch7/8 are Qt's
+Key_Launch9 / Key_LaunchA, shown by KDE as "Launch (9)" and "Launch (A)".
 The shortcuts are ordinary KDE "command" shortcuts: they show up and can be changed in System Settings → Shortcuts.
 """
 
@@ -18,8 +20,8 @@ from PyQt6.QtCore import QCoreApplication, QMetaType, Qt
 from PyQt6.QtDBus import QDBusArgument, QDBusConnection, QDBusInterface, QDBusMessage
 
 ENTRIES = (
-    ("lms-kontrol-volume-up.desktop", "up", Qt.Key.Key_Launch7, "Media volume up (lms-kontrol)"),
-    ("lms-kontrol-volume-down.desktop", "down", Qt.Key.Key_Launch8, "Media volume down (lms-kontrol)"),
+    ("lms-kontrol-volume-up.desktop", "up", Qt.Key.Key_Launch9, "Media volume up (lms-kontrol)"),
+    ("lms-kontrol-volume-down.desktop", "down", Qt.Key.Key_LaunchA, "Media volume down (lms-kontrol)"),
 )
 
 
@@ -115,5 +117,5 @@ def main(register: bool) -> int:
         print("KDE global shortcuts (kglobalaccel) are not available.", file=sys.stderr)
         return 1
     ok = set_enabled(register)
-    print("KDE shortcuts " + ("set: Launch (7) → volume up, Launch (8) → volume down" if register else "removed"))
+    print("KDE shortcuts " + ("set: F16 = Launch (9) → volume up, F17 = Launch (A) → volume down" if register else "removed"))
     return 0 if ok else 1

@@ -4,7 +4,9 @@
 
 from __future__ import annotations
 
-from PyQt6.QtCore import QSettings, QSize, Qt
+import time
+
+from PyQt6.QtCore import QEvent, QSettings, QSize, Qt
 from PyQt6.QtGui import QKeySequence, QShortcut
 from PyQt6.QtWidgets import (QComboBox, QFrame, QHBoxLayout, QInputDialog, QLabel, QMainWindow, QMenu, QTabWidget,
                              QToolButton, QVBoxLayout, QWidget)
@@ -185,6 +187,15 @@ class MainWindow(QMainWindow):
             self.state.setText(tr("Player offline"))
         else:
             self.state.setText("")
+
+    def changeEvent(self, event):
+        if event.type() == QEvent.Type.ActivationChange and not self.isActiveWindow():
+            self.deactivated_at = time.monotonic()
+        super().changeEvent(event)
+
+    def recently_active(self, within: float = 0.8) -> bool:
+        """Active now, or until just now: a click on the panel's tray icon can take the focus first."""
+        return self.isActiveWindow() or time.monotonic() - getattr(self, "deactivated_at", -1e9) < within
 
     def closeEvent(self, event):
         settings = QSettings("lms-kontrol", "window")
