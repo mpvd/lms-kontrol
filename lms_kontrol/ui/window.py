@@ -82,7 +82,7 @@ class MainWindow(QMainWindow):
     def escape(self) -> None:
         if self.tabs.currentWidget() is self.browser and len(self.browser._stack) > 1:
             self.browser.go_back()
-        elif self.app.tray_enabled():
+        elif self.app.close_to_tray():
             self.hide()
 
     def update_players(self) -> None:
@@ -122,7 +122,7 @@ class MainWindow(QMainWindow):
         settings = QSettings("lms-kontrol", "window")
         settings.setValue("geometry", self.saveGeometry())
         settings.setValue("tab", self.tabs.currentIndex())
-        if self.app.tray_enabled() and not self.app.quitting:
+        if self.app.close_to_tray() and not self.app.quitting:
             event.ignore()
             self.hide()
         else:

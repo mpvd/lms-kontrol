@@ -7,18 +7,15 @@ set -euo pipefail
 
 usage() {
   cat <<'USAGE'
-Usage: ./install.sh [--autostart] [--shortcuts]
-  --autostart   start lms-kontrol (in the tray) when you log in
+Usage: ./install.sh [--shortcuts]
   --shortcuts   bind the keys Launch7/Launch8 (F16/F17 from input-remapper) to media-volume up/down in KDE,
                 for a mouse wheel that changes the LMS volume when lms-kontrol plays, else the system volume
 USAGE
 }
 
-autostart=0
 shortcuts=0
 for argument in "$@"; do
   case "$argument" in
-    --autostart) autostart=1 ;;
     --shortcuts) shortcuts=1 ;;
     -h | --help) usage; exit 0 ;;
     *) echo "Unknown option: $argument" >&2; usage >&2; exit 2 ;;
@@ -27,11 +24,9 @@ done
 
 here="$(cd "$(dirname "$(readlink -f "$0")")" && pwd)"
 data_home="${XDG_DATA_HOME:-$HOME/.local/share}"
-config_home="${XDG_CONFIG_HOME:-$HOME/.config}"
 app_dir="$data_home/lms-kontrol"
 bin_dir="$HOME/.local/bin"
 desktop_file="$data_home/applications/lms-kontrol.desktop"
-autostart_file="$config_home/autostart/lms-kontrol.desktop"
 icon="$data_home/icons/hicolor/scalable/apps/lms-kontrol.svg"
 python=/usr/bin/python3   # the system Python: it has to match the system's Qt
 
@@ -60,7 +55,7 @@ ln -sfn "$app_dir/lms-kontrol" "$bin_dir/lms-kontrol"
 ln -sfn "$app_dir/media-volume" "$bin_dir/media-volume"
 install -Dm644 "$here/data/lms-kontrol.svg" "$icon"
 
-write_desktop() {   # $1 = file, $2 = extra arguments
+write_desktop() {   # $1 = file
   cat > "$1.new" <<DESKTOP
 [Desktop Entry]
 Type=Application
@@ -69,7 +64,7 @@ GenericName=LMS Remote Control
 GenericName[de]=LMS-Fernbedienung
 Comment=Control Lyrion Music Server players: browse, radio search, favorites
 Comment[de]=Lyrion-Music-Server-Player steuern: durchsuchen, Radiosuche, Favoriten
-Exec=$bin_dir/lms-kontrol$2
+Exec=$bin_dir/lms-kontrol
 Icon=lms-kontrol
 Terminal=false
 Categories=AudioVideo;Audio;Player;Qt;
@@ -79,12 +74,7 @@ SingleMainWindow=true
 DESKTOP
   mv "$1.new" "$1"
 }
-write_desktop "$desktop_file" ""
-if [ "$autostart" = 1 ]; then
-  mkdir -p "$(dirname "$autostart_file")"
-  write_desktop "$autostart_file" " --hidden"
-  echo "Autostart: on (remove with ./uninstall.sh or by deleting $autostart_file)"
-fi
+write_desktop "$desktop_file"
 
 # --- let the desktop know
 if command -v desktop-file-validate >/dev/null; then desktop-file-validate "$desktop_file" || true; fi
@@ -102,4 +92,4 @@ case ":$PATH:" in
   *":$bin_dir:"*) ;;
   *) echo "Note: $bin_dir is not in your PATH; the menu entry works anyway." ;;
 esac
-echo "Start it from the application menu or with: lms-kontrol"
+echo "Start it from the application menu or with: lms-kontrol (autostart and task bar: in its settings)"

@@ -51,11 +51,13 @@ def parse_args(argv):
     parser.add_argument("command", nargs="*", metavar="COMMAND", help="optional command, see below")
     parser.add_argument("--setup", action="store_true", help="choose server and player again")
     parser.add_argument("--hidden", action="store_true", help="start in the tray without showing the window")
+    parser.add_argument("--autostart", action="store_true", help=argparse.SUPPRESS)  # login: like --hidden
     parser.add_argument("--config", metavar="FILE", help="other settings file")
     parser.add_argument("--lang", choices=("de", "en"), help="language of the interface")
     parser.add_argument("--register-shortcuts", action="store_true",
                         help="bind the media-volume script to Launch7/Launch8 in KDE (for a mouse wheel)")
     parser.add_argument("--unregister-shortcuts", action="store_true", help="remove those KDE shortcuts again")
+    parser.add_argument("--unpin", action="store_true", help=argparse.SUPPRESS)          # used by uninstall.sh
     parser.add_argument("-v", "--verbose", action="store_true", help="more log output")
     parser.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
     return parser.parse_args(argv)
@@ -73,6 +75,14 @@ def main(argv=None) -> int:
     if args.register_shortcuts or args.unregister_shortcuts:
         from . import shortcuts
         return shortcuts.main(register=args.register_shortcuts)
+
+    if args.unpin:
+        from PyQt6.QtCore import QCoreApplication
+        QCoreApplication(sys.argv[:1])
+        from . import session
+        if session.pinned():
+            session.set_pinned(False)
+        return 0
 
     if args.command:
         # Quick path: no Qt widgets. Ask a running instance first, otherwise talk to the server directly.

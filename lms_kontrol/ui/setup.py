@@ -11,6 +11,7 @@ from PyQt6.QtWidgets import (QCheckBox, QComboBox, QDialog, QDialogButtonBox, QF
                              QLabel, QLineEdit, QListWidget, QListWidgetItem, QPushButton, QSpinBox, QVBoxLayout)
 
 from .. import config as config_module
+from .. import session
 from ..i18n import tr
 from .icons import icon
 from ..net import Discovery, Rpc
@@ -21,7 +22,7 @@ ROLE = Qt.ItemDataRole.UserRole
 class SetupDialog(QDialog):
     def __init__(self, cfg: config_module.Config, parent=None):
         super().__init__(parent)
-        self.setWindowTitle(tr("lms-kontrol – Setup"))
+        self.setWindowTitle(tr("lms-kontrol – Settings"))
         self.setWindowIcon(icon("lms-kontrol", "audio-x-generic"))
         self.result_config = copy.copy(cfg)
         self._rpc = Rpc(self)
@@ -53,12 +54,26 @@ class SetupDialog(QDialog):
         player_layout.addWidget(self.load, 0, Qt.AlignmentFlag.AlignRight)
 
         self.tray = QCheckBox(tr("Show icon in system tray"), checked=cfg.tray)
+        self.close_to_tray = QCheckBox(tr("Closing the window keeps it running in the tray"),
+                                       checked=cfg.close_to_tray)
         self.hidden = QCheckBox(tr("Start hidden in the tray"), checked=cfg.start_hidden)
+        self.autostart = QCheckBox(tr("Start when I log in"), checked=session.autostart_enabled())
+        self.pin = QCheckBox(tr("Pin to the task bar"))
+        self._pinned_before = None
+        if session.pinning_available():
+            self._pinned_before = session.pinned()
+            self.pin.setChecked(self._pinned_before)
+        else:
+            self.pin.setEnabled(False)
         self.osd = QCheckBox(tr("Show volume bubble and station name (Plasma OSD)"), checked=cfg.osd)
         self.step = QSpinBox(minimum=1, maximum=25, value=cfg.volume_step, suffix=" %")
-        options = QFormLayout()
+        behaviour = QGroupBox(tr("Behaviour"))
+        options = QFormLayout(behaviour)
         options.addRow(self.tray)
+        options.addRow(self.close_to_tray)
         options.addRow(self.hidden)
+        options.addRow(self.autostart)
+        options.addRow(self.pin)
         options.addRow(self.osd)
         options.addRow(tr("Volume step"), self.step)
 
@@ -66,9 +81,9 @@ class SetupDialog(QDialog):
         layout = QVBoxLayout(self)
         layout.addWidget(server_box)
         layout.addWidget(player_box, 1)
-        layout.addLayout(options)
+        layout.addWidget(behaviour)
         layout.addWidget(self.buttons)
-        self.resize(560, 560)
+        self.resize(580, 720)
 
         self.buttons.accepted.connect(self._accept)
         self.buttons.rejected.connect(self.reject)
@@ -77,7 +92,9 @@ class SetupDialog(QDialog):
         self.servers.activated.connect(self._on_server_chosen)
         self.servers.lineEdit().editingFinished.connect(self._load_players)
         self.tray.toggled.connect(self.hidden.setEnabled)
+        self.tray.toggled.connect(self.close_to_tray.setEnabled)
         self.hidden.setEnabled(cfg.tray)
+        self.close_to_tray.setEnabled(cfg.tray)
         self._discovery.found.connect(self._on_found)
         self._discovery.finished.connect(self._on_discovery_done)
         self.players.itemDoubleClicked.connect(lambda _item: self._accept())
@@ -163,7 +180,12 @@ class SetupDialog(QDialog):
         cfg.player_id = player.get("playerid", "")
         cfg.player_name = player.get("name", "")
         cfg.tray = self.tray.isChecked()
-        cfg.start_hidden = self.hidden.isChecked() and cfg.tray
+        cfg.close_to_tray = self.close_to_tray.isChecked()
+        cfg.start_hidden = self.hidden.isChecked()
+        if self.autostart.isChecked() != session.autostart_enabled():
+            session.set_autostart(self.autostart.isChecked())
+        if self._pinned_before is not None and self.pin.isChecked() != self._pinned_before:
+            session.set_pinned(self.pin.isChecked())
         cfg.osd = self.osd.isChecked()
         cfg.volume_step = self.step.value()
         self.accept()

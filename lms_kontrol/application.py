@@ -67,7 +67,8 @@ class Application:
         self._setup_tray()
         self.connect_server()
 
-        if not (self.tray_enabled() and (self.config.start_hidden or self.args.hidden)):
+        hidden = self.config.start_hidden or self.args.hidden or getattr(self.args, "autostart", False)
+        if not (self.tray_enabled() and hidden):
             self.window.show()
         # let Ctrl+C in a terminal end the program cleanly
         signal.signal(signal.SIGINT, lambda *_: self.quit())
@@ -111,6 +112,9 @@ class Application:
 
     def tray_enabled(self) -> bool:
         return bool(self.config.tray and QSystemTrayIcon.isSystemTrayAvailable())
+
+    def close_to_tray(self) -> bool:
+        return self.tray_enabled() and self.config.close_to_tray
 
     def quit(self) -> None:
         self.quitting = True
@@ -202,7 +206,8 @@ class Application:
         for player in self.player.players:
             action = QAction(str(player.get("name") or "?"), players, checkable=True)
             action.setChecked(player.get("playerid") == self.config.player_id)
-            action.triggered.connect(lambda _c=False, p=player: self.choose_player(p.get("playerid"), p.get("name", "")))
+            action.triggered.connect(
+                lambda _c=False, p=player: self.choose_player(p.get("playerid"), p.get("name", "")))
             players.addAction(action)
 
     # --- player actions --------------------------------------------------------------------------------------------

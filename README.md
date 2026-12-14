@@ -29,14 +29,24 @@ on the **KDE Plasma** desktop, in the spirit of Squeezer on Android.
 ```sh
 git clone https://github.com/mpvd/lms-kontrol.git
 cd lms-kontrol
-./install.sh                 # options: --autostart (start in the tray at login), --shortcuts (see below)
+./install.sh                 # option: --shortcuts (see below)
 ```
 
 Everything goes into your home directory; no root rights are needed. To update, pull and run `./install.sh`
 again. `./uninstall.sh` removes it (`--purge` also removes the settings).
 
 On the first start a dialog asks for the server and the player. Later: the gear button, the tray menu, or
-`lms-kontrol --setup`.
+`lms-kontrol --setup`. The same dialog sets the behaviour:
+
+| Setting | Effect |
+|---|---|
+| Show icon in system tray | tray icon with menu; without it, closing the window quits |
+| Closing the window keeps it running in the tray | otherwise the close button quits the program |
+| Start hidden in the tray | start without a window (also always the case when started at login) |
+| Start when I log in | writes or removes `~/.config/autostart/lms-kontrol.desktop` |
+| Pin to the task bar | adds or removes the launcher in Plasma's task manager (panel settings are backed up first) |
+| Show volume bubble and station name | Plasma's on-screen display |
+| Volume step | per wheel step or `vol +`/`vol -` |
 
 ## Usage
 

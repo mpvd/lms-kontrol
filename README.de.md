@@ -27,14 +27,24 @@ Schlanke Fernbedienung für den **[Lyrion Music Server](https://lyrion.org/)** (
 ```sh
 git clone https://github.com/mpvd/lms-kontrol.git
 cd lms-kontrol
-./install.sh                 # Optionen: --autostart (beim Anmelden im Systemabschnitt starten), --shortcuts (s. u.)
+./install.sh                 # Option: --shortcuts (s. u.)
 ```
 
 Alles landet im Home-Verzeichnis, Root-Rechte sind nicht nötig. Aktualisieren: `git pull` und erneut
 `./install.sh`. Entfernen: `./uninstall.sh` (`--purge` löscht auch die Einstellungen).
 
 Beim ersten Start fragt ein Dialog nach Server und Player. Später: Zahnrad-Knopf, Menü des Symbols oder
-`lms-kontrol --setup`.
+`lms-kontrol --setup`. Im selben Dialog steht das Verhalten:
+
+| Einstellung | Wirkung |
+|---|---|
+| Symbol im Systemabschnitt | Symbol mit Menü; ohne Symbol beendet das Schließen des Fensters das Programm |
+| Fenster schließen: im Systemabschnitt weiterlaufen | sonst beendet der Schließen-Knopf das Programm |
+| Beim Start nur im Systemabschnitt | Start ohne Fenster (beim Autostart immer) |
+| Beim Anmelden automatisch starten | legt `~/.config/autostart/lms-kontrol.desktop` an bzw. entfernt sie |
+| An die Fensterleiste anheften | Starter in Plasmas Fensterleiste (vorher wird die Leisten-Konfiguration gesichert) |
+| Lautstärke und Sendername einblenden | Plasma-Bildschirmanzeige |
+| Lautstärke-Schritt | je Radraste bzw. `vol +`/`vol -` |
 
 ## Bedienung
 

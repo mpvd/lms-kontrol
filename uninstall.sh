@@ -14,6 +14,7 @@ state_home="${XDG_STATE_HOME:-$HOME/.local/state}"
 
 if [ -x "$HOME/.local/bin/lms-kontrol" ]; then
   "$HOME/.local/bin/lms-kontrol" --unregister-shortcuts >/dev/null 2>&1 || true
+  "$HOME/.local/bin/lms-kontrol" --unpin >/dev/null 2>&1 || true
 fi
 # ask a running instance to quit (MPRIS Quit)
 busctl --user --timeout=3 call org.mpris.MediaPlayer2.lms_kontrol /org/mpris/MediaPlayer2 \

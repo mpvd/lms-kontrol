@@ -32,6 +32,7 @@ class Config:
     player_id: str = ""
     player_name: str = ""
     tray: bool = True
+    close_to_tray: bool = True
     start_hidden: bool = False
     osd: bool = True
     volume_step: int = 3
@@ -51,7 +52,7 @@ class Config:
 _SECTIONS = {
     "host": "server", "port": "server", "cli_port": "server", "user": "server",
     "player_id": "player", "player_name": "player",
-    "tray": "ui", "start_hidden": "ui", "osd": "ui",
+    "tray": "ui", "close_to_tray": "ui", "start_hidden": "ui", "osd": "ui",
     "volume_step": "control",
 }
 

@@ -126,7 +126,8 @@ class FavoritesView(QWidget):
 
     def delete(self, row: int) -> None:
         name = self.app.favorites.items[row].get("name", "")
-        answer = QMessageBox.question(self, tr("Delete favorite"), tr("Delete “{name}” from the favorites?", name=name))
+        answer = QMessageBox.question(self, tr("Delete favorite"),
+                                      tr("Delete “{name}” from the favorites?", name=name))
         if answer == QMessageBox.StandardButton.Yes:
             self.app.favorites.delete(row)
 
