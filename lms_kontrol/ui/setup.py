@@ -8,10 +8,11 @@ import copy
 
 from PyQt6.QtCore import Qt
 from PyQt6.QtWidgets import (QCheckBox, QComboBox, QDialog, QDialogButtonBox, QFormLayout, QGroupBox, QHBoxLayout,
-                             QLabel, QLineEdit, QListWidget, QListWidgetItem, QPushButton, QSpinBox, QVBoxLayout)
+                             QLabel, QLineEdit, QListWidget, QListWidgetItem, QMessageBox, QPushButton, QSpinBox,
+                             QVBoxLayout)
 
 from .. import config as config_module
-from .. import session
+from .. import i18n, session
 from ..i18n import tr
 from .icons import icon
 from ..net import Discovery, Rpc
@@ -67,6 +68,11 @@ class SetupDialog(QDialog):
             self.pin.setEnabled(False)
         self.osd = QCheckBox(tr("Show volume bubble and station name (Plasma OSD)"), checked=cfg.osd)
         self.step = QSpinBox(minimum=1, maximum=25, value=cfg.volume_step, suffix=" %")
+        self.language = QComboBox()
+        self.language.addItem(tr("Automatic (system language)"), "auto")
+        for code, name in i18n.available().items():
+            self.language.addItem(name, code)
+        self.language.setCurrentIndex(max(0, self.language.findData(cfg.language)))
         behaviour = QGroupBox(tr("Behaviour"))
         options = QFormLayout(behaviour)
         options.addRow(self.tray)
@@ -76,6 +82,7 @@ class SetupDialog(QDialog):
         options.addRow(self.pin)
         options.addRow(self.osd)
         options.addRow(tr("Volume step"), self.step)
+        options.addRow(tr("Language"), self.language)
 
         self.buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel)
         layout = QVBoxLayout(self)
@@ -188,4 +195,8 @@ class SetupDialog(QDialog):
             session.set_pinned(self.pin.isChecked())
         cfg.osd = self.osd.isChecked()
         cfg.volume_step = self.step.value()
+        language = self.language.currentData()
+        if language != cfg.language:
+            cfg.language = language
+            QMessageBox.information(self, tr("Language"), tr("The new language is used after restarting lms-kontrol."))
         self.accept()

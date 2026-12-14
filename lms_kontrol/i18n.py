@@ -1,103 +1,73 @@
 # SPDX-FileCopyrightText: 2026 mpvd
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Tiny translation table: English in the code, German if the desktop speaks German."""
+"""Translations: one JSON file per language in locales/ (English texts as keys). See CONTRIBUTING.md.
+
+The texts of the server's own menus (library, radio, plugins) come from LMS in the server's language.
+"""
 
 from __future__ import annotations
 
+import json
 import locale
+import logging
 import os
+from pathlib import Path
 
-GERMAN = {
-    "Now playing": "Läuft",
-    "Favorites": "Favoriten",
-    "Browse": "Durchsuchen",
-    "Queue": "Warteschlange",
-    "Play": "Abspielen",
-    "Pause": "Pause",
-    "Play/Pause": "Abspielen/Pause",
-    "Next": "Weiter",
-    "Previous": "Zurück",
-    "Volume": "Lautstärke",
-    "Power": "Ein/Aus",
-    "Show window": "Fenster anzeigen",
-    "Hide window": "Fenster verbergen",
-    "Player": "Player",
-    "Settings…": "Einstellungen …",
-    "Quit": "Beenden",
-    "Back": "Zurück",
-    "Home": "Start",
-    "Search…": "Suchen …",
-    "Loading…": "Lädt …",
-    "Nothing here.": "Hier ist nichts.",
-    "Play now": "Jetzt abspielen",
-    "Play next": "Als Nächstes",
-    "Add to queue": "An Warteschlange anhängen",
-    "Add to favorites": "Zu Favoriten hinzufügen",
-    "More…": "Mehr …",
-    "Open as own tab": "Als eigenen Reiter öffnen",
-    "Show on start page": "Auf der Startseite anzeigen",
-    "Remove from start page": "Von der Startseite entfernen",
-    "Remove tab": "Reiter entfernen",
-    "Rename tab": "Reiter umbenennen",
-    "Rename…": "Umbenennen …",
-    "Delete": "Löschen",
-    "Delete favorite": "Favorit löschen",
-    "Delete “{name}” from the favorites?": "„{name}“ aus den Favoriten löschen?",
-    "Rename favorite": "Favorit umbenennen",
-    "New name:": "Neuer Name:",
-    "Add current stream": "Aktuellen Sender hinzufügen",
-    "Added to favorites: {name}": "Zu Favoriten hinzugefügt: {name}",
-    "Folder (open it in the web interface)": "Ordner (im Web-Interface öffnen)",
-    "Drag to sort. Double-click to play.": "Ziehen zum Sortieren, Doppelklick zum Abspielen.",
-    "Remove from queue": "Aus Warteschlange entfernen",
-    "Clear queue": "Warteschlange leeren",
-    "Server": "Server",
-    "Search servers": "Server suchen",
-    "Searching…": "Suche …",
-    "Host or IP address": "Hostname oder IP-Adresse",
-    "No server found in this network. Enter its address.": "Kein Server im Netz gefunden – bitte Adresse eingeben.",
-    "Load players": "Player laden",
-    "Choose the player to control:": "Welcher Player soll gesteuert werden?",
-    "No players found.": "Keine Player gefunden.",
-    "Cannot reach the server: {error}": "Server nicht erreichbar: {error}",
-    "Show icon in system tray": "Symbol im Systemabschnitt der Kontrollleiste zeigen",
-    "Start hidden in the tray": "Beim Start nur im Systemabschnitt (ohne Fenster)",
-    "Closing the window keeps it running in the tray": "Fenster schließen: im Systemabschnitt weiterlaufen",
-    "Start when I log in": "Beim Anmelden automatisch starten",
-    "Pin to the task bar": "An die Fensterleiste anheften",
-    "Behaviour": "Verhalten",
-    "Show volume bubble and station name (Plasma OSD)": "Lautstärke und Sendername einblenden (Plasma-OSD)",
-    "Volume step": "Lautstärke-Schritt",
-    "User (only if the server has a password)": "Benutzer (nur falls der Server ein Passwort hat)",
-    "lms-kontrol – Settings": "lms-kontrol – Einstellungen",
-    "Server offline": "Server nicht erreichbar",
-    "Player offline": "Player nicht verbunden",
-    "Connecting…": "Verbinde …",
-    "Not playing": "Keine Wiedergabe",
-    "Volume {volume} %": "Lautstärke {volume} %",
-    "off": "aus",
-    "Library": "Bibliothek",
-    "Search": "Suche",
-}
+log = logging.getLogger(__name__)
+
+LOCALES = Path(__file__).resolve().parent / "locales"
 
 _language: str | None = None
+_table: dict[str, str] = {}
+
+
+def available() -> dict[str, str]:
+    """Language code → name of the language in that language."""
+    result = {}
+    for path in sorted(LOCALES.glob("*.json")):
+        try:
+            result[path.stem] = json.loads(path.read_text(encoding="utf-8")).get("_name", path.stem)
+        except (OSError, ValueError):
+            continue
+    return result
+
+
+def system_language() -> str:
+    value = os.environ.get("LC_ALL") or os.environ.get("LC_MESSAGES") or os.environ.get("LANGUAGE") \
+        or os.environ.get("LANG") or (locale.getlocale()[0] or "")
+    codes = available()
+    for part in value.split(":"):
+        code = part.split(".")[0].split("@")[0]
+        for candidate in (code, code.split("_")[0]):
+            if candidate in codes:
+                return candidate
+    return "en"
+
+
+def set_language(code: str | None) -> None:
+    """code: a language code, or "auto"/None for the system language. Unknown codes fall back to English."""
+    global _language, _table
+    if not code or code == "auto":
+        code = system_language()
+    if code not in available():
+        log.warning("Unknown language %s, using English", code)
+        code = "en"
+    _language = code
+    try:
+        data = json.loads((LOCALES / f"{code}.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError) as error:
+        log.warning("Cannot read translation %s: %s", code, error)
+        data = {}
+    _table = {key: value for key, value in data.items() if not key.startswith("_") and isinstance(value, str)}
 
 
 def language() -> str:
-    global _language
     if _language is None:
-        value = os.environ.get("LC_ALL") or os.environ.get("LC_MESSAGES") or os.environ.get("LANGUAGE") \
-            or os.environ.get("LANG") or (locale.getlocale()[0] or "")
-        _language = "de" if value.lower().startswith("de") else "en"
+        set_language(None)
     return _language
 
 
-def set_language(code: str) -> None:
-    global _language
-    _language = code
-
-
 def tr(text: str, **values) -> str:
-    if language() == "de":
-        text = GERMAN.get(text, text)
+    language()
+    text = _table.get(text) or text
     return text.format(**values) if values else text

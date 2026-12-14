@@ -350,6 +350,17 @@ class Browser(QWidget):
         elif window == "home":
             self.go_home()
 
+    def _favorite_from_folder(self, action: dict, title: str) -> None:
+        def found(result: dict) -> None:
+            for child in result.get("item_loop") or []:
+                candidate = protocol.favorite_candidate(child) if isinstance(child, dict) else None
+                if candidate:
+                    candidate["title"] = title or candidate["title"]
+                    self.app.add_favorite(candidate)
+                    return
+            self.app.osd.text(tr("No stream found to save."), "dialog-warning")
+        self.app.rpc.request(self.app.player.player_id, protocol.build_command(action, 0, 20), found)
+
     def _on_context_menu(self, position) -> None:
         widget_item = self.list.itemAt(position)
         item = widget_item.data(ROLE) if widget_item else None
@@ -367,9 +378,15 @@ class Browser(QWidget):
                 entry.triggered.connect(lambda _c=False, a=action: self.app.player.command(protocol.build_command(a)))
                 menu.addAction(entry)
         candidate = protocol.favorite_candidate(item)
+        go = protocol.click_action(item, base)
         if candidate:
-            entry = QAction(icon("starred-symbolic"), tr("Add to favorites"), menu)
+            entry = QAction(icon("starred-symbolic", "bookmarks"), tr("Add to favorites"), menu)
             entry.triggered.connect(lambda _c=False, c=candidate: self.app.add_favorite(c))
+            menu.addAction(entry)
+        elif item.get("type") == "directory" and go and protocol.is_listing(go):
+            # e.g. a RadioBrowser search result: the stream itself is one level down
+            entry = QAction(icon("starred-symbolic", "bookmarks"), tr("Add to favorites"), menu)
+            entry.triggered.connect(lambda _c=False, a=go, t=title: self._favorite_from_folder(a, t))
             menu.addAction(entry)
         spec = self.spec_for(item)
         if item.get("_shortcut"):

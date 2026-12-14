@@ -35,6 +35,7 @@ class Config:
     close_to_tray: bool = True
     start_hidden: bool = False
     osd: bool = True
+    language: str = "auto"
     volume_step: int = 3
     path: Path | None = None
 
@@ -52,7 +53,7 @@ class Config:
 _SECTIONS = {
     "host": "server", "port": "server", "cli_port": "server", "user": "server",
     "player_id": "player", "player_name": "player",
-    "tray": "ui", "close_to_tray": "ui", "start_hidden": "ui", "osd": "ui",
+    "tray": "ui", "close_to_tray": "ui", "start_hidden": "ui", "osd": "ui", "language": "ui",
     "volume_step": "control",
 }
 

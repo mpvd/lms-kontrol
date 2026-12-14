@@ -53,7 +53,7 @@ def parse_args(argv):
     parser.add_argument("--hidden", action="store_true", help="start in the tray without showing the window")
     parser.add_argument("--autostart", action="store_true", help=argparse.SUPPRESS)  # login: like --hidden
     parser.add_argument("--config", metavar="FILE", help="other settings file")
-    parser.add_argument("--lang", choices=("de", "en"), help="language of the interface")
+    parser.add_argument("--lang", metavar="CODE", help="language of the interface: en, de, es, fr, it")
     parser.add_argument("--register-shortcuts", action="store_true",
                         help="bind the media-volume script to Launch7/Launch8 in KDE (for a mouse wheel)")
     parser.add_argument("--unregister-shortcuts", action="store_true", help="remove those KDE shortcuts again")
@@ -65,9 +65,8 @@ def parse_args(argv):
 
 def main(argv=None) -> int:
     args = parse_args(sys.argv[1:] if argv is None else argv)
-    if args.lang:
-        from . import i18n
-        i18n.set_language(args.lang)
+    from . import i18n
+    i18n.set_language(args.lang or config_module.load(args.config).language)
     if args.command and args.command[0] not in COMMANDS:
         print(f"Unknown command: {args.command[0]}\n\n{COMMAND_HELP}", file=sys.stderr)
         return 2

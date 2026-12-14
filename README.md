@@ -54,7 +54,7 @@ On the first start a dialog asks for the server and the player. Later: the gear 
 |---|---|
 | Tray icon | left click: show/hide the window, middle click: play/pause, right click: menu with favorites and player choice |
 | Favorites tab | double-click plays; drag to sort; right click: rename/delete; <kbd>F2</kbd>, <kbd>Del</kbd> |
-| Browse tab | click opens or plays; right click: play now, play next, add to queue, add to favorites, more |
+| Browse tab | click opens or plays; right click: play now, play next, add to queue, add to favorites (also for station folders, e.g. RadioBrowser results), more |
 | Own tabs and start page | right click on a folder or app (e.g. *My Stations*): *Open as own tab* or *Show on start page*. Tabs can be dragged, renamed and removed (right click on the tab); saved in `~/.config/lms-kontrol/layout.json` |
 | Now playing tab | cover, time, queue (double-click jumps, right click removes) |
 | Window | <kbd>Space</kbd> play/pause, <kbd>Esc</kbd> back/hide, <kbd>Ctrl</kbd>+<kbd>Q</kbd> quit |
@@ -87,6 +87,13 @@ Plasma always sends **volume** keys to the system volume. For a wheel that follo
 started later, or when nothing plays and LMS played last. Then it changes the LMS volume and shows Plasma's
 volume bubble. Otherwise the script triggers KDE's own "volume up/down", so the system volume behaves exactly
 as with the keyboard keys. One D-Bus call, no Python start: fast enough for a wheel.
+
+## Languages
+
+English, Deutsch, Español (Beta), Français (Beta), Italiano (Beta). The language follows the system; the
+settings dialog or `--lang` override it. **Beta** means no native speaker has checked it yet – corrections and
+new languages are welcome, see [CONTRIBUTING.md](CONTRIBUTING.md). Menus that come from the server (library,
+radio, plugins) are shown in the server's language.
 
 ## Settings
 

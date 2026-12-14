@@ -25,10 +25,9 @@ class MainWindow(QMainWindow):
 
         self.player_box = QComboBox(toolTip=tr("Player"))
         self.player_box.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToContents)
-        self.power = QToolButton(icon=icon("system-shutdown"), text=tr("Power"), toolTip=tr("Power"),
-                                 checkable=True, iconSize=QSize(24, 24),
-                                 toolButtonStyle=Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
-        self.power.setMinimumHeight(34)
+        self.power = QToolButton(icon=icon("system-shutdown"), toolTip=tr("Power"), checkable=True,
+                                 iconSize=QSize(28, 28), autoRaise=True)
+        self.power.setMinimumSize(40, 40)
         self.state = QLabel()
         self.state.setEnabled(False)
         self.settings_button = QToolButton(icon=icon("configure"), toolTip=tr("Settings…"), autoRaise=True)
