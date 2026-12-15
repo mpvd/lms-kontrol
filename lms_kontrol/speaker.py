@@ -51,6 +51,11 @@ HTTP_HEADER = ("HTTP/1.0 200 OK\r\nContent-Type: audio/mpeg\r\nicy-br: 32\r\nicy
 # Shoutcast metadata, as radio stations send it: the title, and in StreamUrl a picture that LMS shows as the cover
 ICY_METAINT = 8192
 ARTWORK_SIZE = 300
+# What LMS shows besides the title. A stream has no fields for them, so the player is sent a one-entry M3U
+# playlist that carries them: LMS reads artist and album only from "#EXTINF:secs,<artist> - <album> - <title>"
+# (its XSPF reader keeps just the title).
+ARTIST = "mpvd"
+ALBUM = "lms-kontrol"
 OWN_URL = re.compile(r"^http://([^/:]+|\[[^\]]+\]):\d+/lms-kontrol/[0-9a-f]+\.mp3$")
 
 
@@ -199,6 +204,14 @@ def with_metadata(data: bytes, position: int, block: bytes) -> tuple[bytes, int,
     return bytes(out), position, used
 
 
+def m3u(location: str, title: str, artist: str, album: str) -> bytes:
+    """A playlist with just the stream, carrying what LMS shows: title, artist and album."""
+    def field(text: str) -> str:
+        return " ".join(re.sub(r"[<>]", " ", text).split())
+    return (f"#EXTM3U\n#EXTINF:-1,<{field(artist)}> - <{field(album)}> - <{field(title)}>\n"
+            f"{location}\n").encode("utf-8")
+
+
 def left_by_others(url: str, mode: str, power: bool, own_url: str) -> bool:
     """The player no longer plays our stream: someone chose something else, stopped, paused or switched it off."""
     return url != own_url or mode != "play" or not power
@@ -338,6 +351,12 @@ class _Client(QObject):
         path = request_path(self.request)
         if path is None and len(self.request) < 8192:
             return
+        if path == self.server.playlist_path:
+            body = m3u(self.server.url, self.server.title, ARTIST, ALBUM)
+            self.socket.write(b"HTTP/1.0 200 OK\r\nContent-Type: audio/x-mpegurl\r\nContent-Length: %d\r\n"
+                              b"Connection: close\r\n\r\n" % len(body) + body)
+            self.socket.disconnectFromHost()
+            return
         if path == self.server.artwork_path:
             picture = self.server.artwork()
             self.socket.write(b"HTTP/1.0 200 OK\r\nContent-Type: image/png\r\nContent-Length: %d\r\n"
@@ -417,6 +436,8 @@ class Speaker(QObject):
         self.path = ""
         self.artwork_path = ""
         self.artwork_url = ""
+        self.playlist_path = ""
+        self.playlist_url = ""
         self._artwork: bytes | None = None
         self.title = ""
         self.port = 0
@@ -507,6 +528,8 @@ class Speaker(QObject):
         self.url = stream_url(self.address, self.port, token)
         self.artwork_path = self.path[:-4] + ".png"
         self.artwork_url = self.url[:-4] + ".png"
+        self.playlist_path = self.path[:-4] + ".m3u"
+        self.playlist_url = self.url[:-4] + ".m3u"
         self._pw = Snapshot()
         self._json = JsonStream()
         self._captured.clear()
@@ -544,13 +567,15 @@ class Speaker(QObject):
         log.info("Speaker: switched off")
         self.state = self.STOPPING
         self._restore_default()
-        self._teardown()
+        # the stream stays until the player has its queue back: a player whose stream breaks off first keeps LMS
+        # busy, and its answer could come too late when lms-kontrol quits
         if self._preview_sent:
             self._release_player(self._finished)
         else:
             self._finished()
 
     def _finished(self) -> None:
+        self._teardown()
         self.state = self.OFF
         self.changed.emit()
         self.app.player.refresh()
@@ -656,7 +681,7 @@ class Speaker(QObject):
         self._clock_start, self._frames_sent = time.monotonic(), 0
         self._clock.start()
         self._preview_sent = True
-        self.app.rpc.request(self.player_id, ["playlist", "preview", f"url:{self.url}", f"title:{self.title}"],
+        self.app.rpc.request(self.player_id, ["playlist", "preview", f"url:{self.playlist_url}", f"title:{self.title}"],
                              lambda _r: self.app.player.refresh(),
                              lambda _e: self._fail(tr("Not available: {reason}",
                                                       reason=tr("the server cannot be reached"))))

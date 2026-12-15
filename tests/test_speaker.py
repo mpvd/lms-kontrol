@@ -3,6 +3,7 @@
 """The Qt-free parts of "this computer's sound on the player"."""
 import array
 import json
+import re
 import sys
 import unittest
 from pathlib import Path
@@ -77,6 +78,14 @@ class SpeakerLogic(unittest.TestCase):
         self.assertEqual(out[6144:6144 + len(block)], block)
         self.assertEqual(out[6144 + len(block):], sound[6144:])
         self.assertEqual(speaker.with_metadata(b"x" * 10, 0, block), (b"x" * 10, 10, False))
+
+    def test_m3u(self):
+        body = speaker.m3u("http://h:1/lms-kontrol/a.mp3", "Sound of <Bob>\n", "mpvd", "lms-kontrol").decode()
+        self.assertEqual(body.splitlines(), ["#EXTM3U", "#EXTINF:-1,<mpvd> - <lms-kontrol> - <Sound of Bob>",
+                                             "http://h:1/lms-kontrol/a.mp3"])
+        # the pattern LMS's M3U reader uses
+        found = re.match(r"^#EXTINF\:(.*?),<(.*?)> - <(.*?)> - <(.*?)>", body.splitlines()[1])
+        self.assertEqual(found.groups(), ("-1", "mpvd", "lms-kontrol", "Sound of Bob"))
 
     def test_left_by_others(self):
         own = "http://h:1/lms-kontrol/a.mp3"

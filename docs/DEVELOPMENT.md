@@ -94,3 +94,9 @@ Pitfalls met while writing it:
   for a device that is away (a Bluetooth headset), so WirePlumber's own choice works as before.
 - A `module-null-sink` with a monitor was tried first: it stays behind after a crash, and its monitor delivered
   garbage while idle.
+- What LMS shows for a stream: the title and a cover come from Shoutcast metadata (`StreamTitle`, and `StreamUrl`
+  ending in `.png`). Artist and album only come from a playlist: the player is sent a one-entry M3U whose
+  `#EXTINF:-1,<artist> - <album> - <title>` LMS stores with the track. Its XSPF reader keeps just the title, and a
+  `StreamTitle` with exactly one " - " would be split into artist and title.
+- Switching off gives the player its queue back (`playlist preview cmd:stop`) before the stream ends: a player
+  whose stream breaks off first keeps LMS busy, and on quit the answer came after lms-kontrol had gone.

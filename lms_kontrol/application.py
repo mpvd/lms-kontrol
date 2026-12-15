@@ -225,10 +225,10 @@ class Application:
         return self.tray_enabled() and self.config.close_to_tray
 
     def quit(self) -> None:
-        """With the speaker on, the player first gets its queue back (at most two seconds)."""
+        """With the speaker on, the player first gets its queue back (at most five seconds)."""
         if self.speaker.active and not self.quitting:
             self.quitting = True
-            QTimer.singleShot(2000, self._quit_now)
+            QTimer.singleShot(5000, self._quit_now)
             self.speaker.stop(self._quit_now)
             return
         self._quit_now()

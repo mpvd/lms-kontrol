@@ -7,6 +7,7 @@
   PipeWire shows a device "LMS: *player*"; its sound goes as MP3 over HTTP to the player (LMS "playlist preview",
   so the queue is kept and comes back). The device's slider is the player's volume, both ways. Switched off, or
   when someone at the player plays something else, the previous output comes back; nothing is left behind.
+  LMS shows lms-kontrol's symbol as the cover, "mpvd" as artist and "lms-kontrol" as album.
   Needs PipeWire's command line tools and ffmpeg with MP3; about 0.7–1 s delay.
 
 - Volume knob: the pointer sits in the lighter band between the ring of dots and the dark middle.
