@@ -60,7 +60,9 @@ Actions whose `nextWindow` is `nowPlaying`, `parent`, `refresh` … are commands
 - A force rule for the opacity only acts when a window appears, and KWin keeps the opacity of an open window
   when the rule is removed; the arrange script sets `window.opacity` directly as well.
 - Layer shell from Python: `LayerShellQt::Window::get(QWindow*)` must run after `winId()` (the native window
-  exists) and before the window is shown. To undock, delete that object at once (`sip.delete`, else it turns the
+  exists) and before the window is shown, on a native window that never was a normal one: a surface that was
+  shown as an xdg window cannot take the layer-shell role ("wl_surface already has a role"), and KWin ends the
+  whole Wayland connection, which quits the program. `set_dock` therefore `destroy()`s it first. To undock, delete that object at once (`sip.delete`, else it turns the
   next native window into a panel again) and `destroy()` the native window; the next `show()` makes a normal one.
   KWin rules and scripts do not see layer-shell windows (no opacity, not in `workspace.windowList()`).
 

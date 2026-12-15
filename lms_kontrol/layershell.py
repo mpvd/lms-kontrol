@@ -73,9 +73,12 @@ def set_dock(widget, edge: str | None) -> bool:
     widget.hide()
     entry = _docked.pop(id(widget), None)
     if entry:
-        # delete LayerShellQt's object at once (it would turn the next native window into a panel again),
-        # then drop the native window: the next show() makes a normal one
+        # delete LayerShellQt's object at once (it would turn the next native window into a panel again)
         sip.delete(entry[1])
+    if widget.windowHandle() is not None:
+        # drop the native window: a surface that was a normal (xdg) window once cannot become a panel – the
+        # compositor answers with a protocol error and ends the Wayland connection. winId() or the next show()
+        # makes a fresh one.
         widget.destroy()
     if not edge:
         return True
