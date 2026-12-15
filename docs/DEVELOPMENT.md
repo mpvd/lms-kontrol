@@ -100,3 +100,7 @@ Pitfalls met while writing it:
   `StreamTitle` with exactly one " - " would be split into artist and title.
 - Switching off gives the player its queue back (`playlist preview cmd:stop`) before the stream ends: a player
   whose stream breaks off first keeps LMS busy, and on quit the answer came after lms-kontrol had gone.
+- After a crash: the helpers die with lms-kontrol (`--pdeathsig`), so the device vanishes, but PipeWire still
+  names it as the chosen output, and the player still has the stream (or, once stopped, the M3U) queued. At the
+  next start the running instance forgets a `lms_kontrol.*` choice (WirePlumber falls back to its list of earlier
+  choices) and gives the player its queue back.

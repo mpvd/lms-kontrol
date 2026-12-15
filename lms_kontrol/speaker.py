@@ -56,7 +56,9 @@ ARTWORK_SIZE = 300
 # (its XSPF reader keeps just the title).
 ARTIST = "mpvd"
 ALBUM = "lms-kontrol"
-OWN_URL = re.compile(r"^http://([^/:]+|\[[^\]]+\]):\d+/lms-kontrol/[0-9a-f]+\.mp3$")
+# the player shows the stream's address while it plays, the playlist's when it stopped
+OWN_URL = re.compile(r"^http://([^/:]+|\[[^\]]+\]):\d+/lms-kontrol/[0-9a-f]+\.(?:mp3|m3u)$")
+CONFIGURED_SINK = "default.configured.audio.sink"
 
 
 # --- logic without Qt (unit tested) -----------------------------------------------------------------------------------
@@ -105,6 +107,19 @@ def is_own_stream(url: str, address: str | None) -> bool:
     """A stream of lms-kontrol on this computer (left over after a crash), not one of another computer."""
     match = OWN_URL.match(url or "")
     return bool(match and address and match.group(1).strip("[]") == address)
+
+
+def configured_sink(pw_metadata_output: str) -> str | None:
+    """The output the user chose, from the output of "pw-metadata 0 default.configured.audio.sink"."""
+    for line in pw_metadata_output.splitlines():
+        found = re.search(r"key:'" + re.escape(CONFIGURED_SINK) + r"' value:'(.*)' type:", line)
+        if found:
+            try:
+                value = json.loads(found.group(1))
+            except ValueError:
+                return None
+            return value.get("name") if isinstance(value, dict) else None
+    return None
 
 
 def node_name(player_id: str) -> str:
@@ -241,7 +256,7 @@ def apply_dump(snapshot: Snapshot, objects: list, name: str) -> tuple[bool, bool
             # the first dump lists every key, later ones only the changed keys (a removed key has no value)
             configured, present = snapshot.configured, not snapshot.metadata_seen
             for item in entry.get("metadata") or []:
-                if item.get("subject") == 0 and item.get("key") == "default.configured.audio.sink":
+                if item.get("subject") == 0 and item.get("key") == CONFIGURED_SINK:
                     value = item.get("value")
                     configured, present = (value.get("name") if isinstance(value, dict) else None), True
             if not present:
@@ -295,6 +310,22 @@ def _run(command: list[str]) -> None:
         subprocess.run(command, capture_output=True, timeout=5, check=False)
     except (OSError, subprocess.SubprocessError) as error:
         log.warning("%s failed: %s", command[0], error)
+
+
+def forget_leftover_default() -> None:
+    """After a crash with the speaker on, PipeWire still names our vanished device as the chosen output; forget
+    it, so WirePlumber goes back to its list of earlier choices. Only for the one running instance."""
+    if not shutil.which("pw-metadata"):
+        return
+    try:
+        output = subprocess.run(["pw-metadata", "0", CONFIGURED_SINK], capture_output=True, text=True, timeout=5,
+                                check=False).stdout
+    except (OSError, subprocess.SubprocessError):
+        return
+    name = configured_sink(output)
+    if name and name.startswith("lms_kontrol."):
+        log.info("Speaker: forgetting %s as default output, left over from an earlier run", name)
+        _run(["pw-metadata", "-d", "0", CONFIGURED_SINK])
 
 
 class _Reader(QObject):
@@ -632,7 +663,7 @@ class Speaker(QObject):
     def _make_default(self) -> None:
         self._previous_default = self._pw.configured
         self._our_default_set = True
-        _run(["pw-metadata", "0", "default.configured.audio.sink", json.dumps({"name": self._name}),
+        _run(["pw-metadata", "0", CONFIGURED_SINK, json.dumps({"name": self._name}),
               "Spa:String:JSON"])
 
     def _restore_default(self) -> None:
@@ -643,10 +674,10 @@ class Speaker(QObject):
         if self._pw.configured not in (None, self._name, self._previous_default):
             return                                  # the user has chosen another output meanwhile
         if self._previous_default:
-            _run(["pw-metadata", "0", "default.configured.audio.sink", json.dumps({"name": self._previous_default}),
+            _run(["pw-metadata", "0", CONFIGURED_SINK, json.dumps({"name": self._previous_default}),
                   "Spa:String:JSON"])
         else:
-            _run(["pw-metadata", "-d", "0", "default.configured.audio.sink"])
+            _run(["pw-metadata", "-d", "0", CONFIGURED_SINK])
 
     # --- PipeWire events ---------------------------------------------------------------------------------------------
     def _on_dump(self, data: bytes) -> None:

@@ -63,6 +63,8 @@ class Application:
             call_running(["show"])
             log.info("Already running; showed the other window")
             return 0
+        from .speaker import forget_leftover_default
+        forget_leftover_default()
         if not self.config.configured or self.args.setup:
             if not self.open_setup(first=True):
                 return 0

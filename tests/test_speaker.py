@@ -28,6 +28,13 @@ class SpeakerLogic(unittest.TestCase):
         v6 = speaker.stream_url("fd00::5", 9300, "ab12")
         self.assertEqual(v6, "http://[fd00::5]:9300/lms-kontrol/ab12.mp3")
         self.assertTrue(speaker.is_own_stream(v6, "fd00::5"))
+        self.assertTrue(speaker.is_own_stream("http://192.168.1.5:9300/lms-kontrol/ab12.m3u", "192.168.1.5"))
+
+    def test_configured_sink(self):
+        output = ('Found "default" metadata 41\nupdate: id:0 key:\'default.configured.audio.sink\' '
+                  'value:\'{"name": "lms_kontrol.000420abcdef"}\' type:\'Spa:String:JSON\'\n')
+        self.assertEqual(speaker.configured_sink(output), "lms_kontrol.000420abcdef")
+        self.assertIsNone(speaker.configured_sink('Found "default" metadata 41\n'))
 
     def test_node_name(self):
         self.assertEqual(speaker.node_name("00:04:20:AB:CD:EF"), "lms_kontrol.000420abcdef")
