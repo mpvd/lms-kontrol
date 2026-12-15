@@ -102,11 +102,15 @@
  "Muted": "Lautlos",
  "Sound on": "Ton an",
  "Window opacity": "Deckkraft des Fensters",
- "100 % is not transparent. Needs KDE Plasma (KWin window rule).": "100 % ist nicht transparent. Braucht KDE Plasma (KWin-Fensterregel).",
  "Dock at the screen edge": "Am Bildschirmrand andocken",
  "Off": "Aus",
  "Left edge": "Linker Rand",
  "Right edge": "Rechter Rand",
- "The window takes the full height of the screen at that edge.": "Das Fenster nimmt an diesem Rand die volle Bildschirmhöhe ein.",
- "Needs KDE Plasma (KWin)": "Braucht KDE Plasma (KWin)"
+ "Needs KDE Plasma (KWin)": "Braucht KDE Plasma (KWin)",
+ "100 % is not transparent. Needs KDE Plasma (KWin window rule); a window docked as a panel stays opaque.": "100 % ist nicht transparent. Braucht KDE Plasma (KWin-Fensterregel); als Leiste angedockt bleibt das Fenster undurchsichtig.",
+ "The window becomes a panel at that edge: full height, and maximised windows leave room for it.": "Das Fenster wird an diesem Rand zur Leiste: volle Höhe, und maximierte Fenster lassen ihm Platz.",
+ "Always on top": "Immer im Vordergrund",
+ "Docked: always on top": "Angedockt: immer im Vordergrund",
+ "Close": "Schließen",
+ "Save": "Speichern"
 }

@@ -33,8 +33,8 @@ cd lms-kontrol
 Alles landet im Home-Verzeichnis, Root-Rechte sind nicht nötig. Aktualisieren: `git pull` und erneut
 `./install.sh`. Entfernen: `./uninstall.sh` (`--purge` löscht auch die Einstellungen).
 
-Beim ersten Start fragt ein Dialog nach Server und Player. Später öffnen sich die Einstellungen als Seite im
-Hauptfenster (Zahnrad-Knopf oder Menü des Symbols; <kbd>Esc</kbd> verlässt sie ohne Speichern) oder mit
+Beim ersten Start fragt ein Dialog nach Server und Player. Später rollen die Einstellungen von rechts über das
+Hauptfenster (Zahnrad-Knopf oder Menü des Symbols; × oben rechts oder <kbd>Esc</kbd> verlässt sie ohne Speichern) oder mit
 `lms-kontrol --setup`. Dort steht auch das Verhalten:
 
 | Einstellung | Wirkung |
@@ -47,8 +47,8 @@ Hauptfenster (Zahnrad-Knopf oder Menü des Symbols; <kbd>Esc</kbd> verlässt sie
 | Lautstärke und Sendername einblenden | Plasma-Bildschirmanzeige |
 | Lautstärke-Schritt | je Radraste bzw. `vol +`/`vol -` |
 | In der Mediensteuerung von KDE anzeigen | MPRIS an oder aus: Plasma-Medien-Widget, Sperrbildschirm und Medientasten |
-| Deckkraft des Fensters | 100 % ist undurchsichtig, darunter ist das Fenster transparent (dieselbe KWin-Fensterregel wie bei *Nur Systemabschnitt*) |
-| Am Bildschirmrand andocken | *Linker Rand* oder *Rechter Rand*: Das Fenster nimmt dort die volle Bildschirmhöhe ein (ohne die Leisten) und behält seine Breite; bei jedem Anzeigen geht es wieder dorthin. Nur KDE Plasma (ein kurzes KWin-Skript) |
+| Deckkraft des Fensters | Schieberegler von 50 bis 100 % (undurchsichtig); dieselbe KWin-Fensterregel wie bei *Nur Systemabschnitt*. Als Leiste angedockt bleibt das Fenster undurchsichtig |
+| Am Bildschirmrand andocken | *Linker Rand* oder *Rechter Rand*: Unter Wayland wird das Fenster dort zur Leiste (Layer Shell, Paket `layer-shell-qt`): volle Höhe, immer im Vordergrund, und maximierte Fenster enden, wo es beginnt. Es behält seine Breite und hat keine Titelleiste; zum Ändern der Breite abdocken, Größe ziehen, wieder andocken. Ohne Layer Shell (X11) schiebt nur ein KWin-Skript das Fenster an den Rand |
 | Reiter | eingebaute Reiter ein- oder ausblenden; mindestens einer bleibt |
 
 ## Bedienung
@@ -60,7 +60,8 @@ Hauptfenster (Zahnrad-Knopf oder Menü des Symbols; <kbd>Esc</kbd> verlässt sie
 | Home | das Hauptmenü des Servers; Klick öffnet oder spielt; Rechtsklick: jetzt abspielen, als Nächstes, anhängen, zu Favoriten (auch direkt auf RadioBrowser-Suchergebnissen), mehr |
 | Meine Musik | direkt deine Bibliothek: Interpreten, Alben, Genres, Ordner, Wiedergabelisten … |
 | Eigene Reiter und Startseite | Rechtsklick auf einen Ordner oder eine App (z. B. *My Stations*): *Als eigenen Reiter öffnen* oder *Auf der Startseite anzeigen*. Reiter lassen sich verschieben, umbenennen und entfernen (Rechtsklick auf den Reiter); gespeichert in `~/.config/lms-kontrol/layout.json` |
-| Läuft | oben die Warteschlange (mit Covern, Zufall aus/Titel/Alben, Wiederholen aus/Titel/alle; Doppelklick springt, Rechtsklick entfernt); darunter links Cover und Titelangaben, rechts der Lautstärke-Drehregler mit dem Wert in Digitalziffern (ziehen, klicken oder scrollen; leiser / lautlos / lauter – der Lautlos-Knopf bleibt gedrückt, solange stumm ist, und das Lautstärke-Symbol in der Steuerleiste zeigt es); Sprunglinie mit gespielter und restlicher Zeit |
+| Läuft | oben die Warteschlange (mit Covern, Zufall aus/Titel/Alben, Wiederholen aus/Titel/alle; Doppelklick springt, Rechtsklick entfernt); Sleep-Timer neben Zufall und Wiederholen; darunter links Cover und Titelangaben, rechts der Lautstärke-Drehregler mit dem Wert in Digitalziffern (ziehen, klicken oder scrollen; leiser / lautlos / lauter – der Lautlos-Knopf ist grau, solange der Ton an ist, und gedrückt, solange stumm ist, und das Lautstärke-Symbol in der Steuerleiste zeigt es); Sprunglinie mit gespielter und restlicher Zeit |
+| Pin-Knopf (rechts neben der Playerauswahl) | immer im Vordergrund (KWin); angedockt ist das Fenster das ohnehin |
 | Fenster | <kbd>Leertaste</kbd> Abspielen/Pause, <kbd>Esc</kbd> zurück/verbergen, <kbd>Strg</kbd>+<kbd>Q</kbd> beenden |
 
 Kommandozeile: `lms-kontrol toggle|play|pause|stop|next|prev|status|show`, `lms-kontrol vol +3|-3|40`.

@@ -11,6 +11,7 @@
 | `lms_kontrol/application.py` | wiring, tray, smart skip, `volume_key`, command handling |
 | `lms_kontrol/app.py` | argument parsing; quick command path without widgets |
 | `lms_kontrol/oneshot.py` | commands when no instance runs (plain `urllib`) |
+| `lms_kontrol/layershell.py` | docking as a panel: LayerShellQt's C++ API through ctypes |
 | `lms_kontrol/shortcuts.py` | registers the KDE command shortcuts for `media-volume` |
 | `lms_kontrol/ui/` | widgets |
 | `extras/media-volume` | the wheel script (bash + `busctl`) |
@@ -57,3 +58,7 @@ Actions whose `nextWindow` is `nowPlaying`, `parent`, `refresh` … are commands
   a new name, starts it with `Scripting.start()` and unloads it a few seconds later.
 - A force rule for the opacity only acts when a window appears, and KWin keeps the opacity of an open window
   when the rule is removed; the arrange script sets `window.opacity` directly as well.
+- Layer shell from Python: `LayerShellQt::Window::get(QWindow*)` must run after `winId()` (the native window
+  exists) and before the window is shown. To undock, delete that object at once (`sip.delete`, else it turns the
+  next native window into a panel again) and `destroy()` the native window; the next `show()` makes a normal one.
+  KWin rules and scripts do not see layer-shell windows (no opacity, not in `workspace.windowList()`).

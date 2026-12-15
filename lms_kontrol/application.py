@@ -76,6 +76,7 @@ class Application:
         self.connect_server()
 
         hidden = self.config.start_hidden or self.args.hidden or getattr(self.args, "autostart", False)
+        self.apply_dock()
         if not (self.tray_enabled() and hidden):
             self.window.show()
             self.dock_later()
@@ -113,6 +114,7 @@ class Application:
     def apply_settings(self, cfg: config_module.Config, first: bool = False) -> None:
         old = (self.config.host, self.config.port, self.config.user, self.config.player_id)
         old_window = (self.config.dock, self.config.opacity)
+        old_dock = self.config.dock
         self.config = cfg
         config_module.save(self.config)
         if not first:
@@ -125,6 +127,10 @@ class Application:
                 self.mpris.set_enabled(self.config.mpris)
                 self.mpris.update()
         self.apply_show_in()
+        if self.config.dock != old_dock and self.window:
+            visible = self.window.isVisible()
+            if self.apply_dock() and visible:
+                self.window.show()
         if (self.config.dock, self.config.opacity) != old_window:
             self.dock_later(force=True)
 
@@ -140,16 +146,37 @@ class Application:
         except Exception:                                  # noqa: BLE001 - the desktop is optional, never fatal
             log.exception("Could not apply the task bar setting")
 
+    # --- docking, opacity, always on top ----------------------------------------------------------------------------
+    def docked_as_panel(self) -> bool:
+        from . import layershell
+        return bool(self.window and layershell.docked(self.window))
+
+    def apply_dock(self) -> bool:
+        """Under Wayland with LayerShellQt the docked window is a panel that reserves its width (maximised windows
+        leave room for it). The window is hidden while this changes; True if it changed (the caller shows it)."""
+        from . import layershell
+        if not self.window or not layershell.available():
+            return False
+        changed = layershell.set_dock(self.window, self.config.dock)
+        if changed:
+            self.window.update_pin()
+        return changed
+
+    def set_keep_above(self, on: bool) -> None:
+        self.config.keep_above = bool(on)
+        config_module.save(self.config)
+        self.dock_later(force=True)
+
     def dock_later(self, force: bool = False) -> None:
-        """Put the window at the chosen screen edge, once KWin has mapped it. force: also when not docked, to
-        apply a changed opacity to the open window."""
-        if force or self.config.dock in ("left", "right"):
+        """Let KWin arrange the window once it is mapped: always on top, and (without the panel docking) put it at
+        the chosen screen edge. force: also otherwise, e.g. to apply a changed opacity to the open window."""
+        if force or self.config.keep_above or (self.config.dock in ("left", "right") and not self.docked_as_panel()):
             self._dock_timer.start()
 
     def _dock(self) -> None:
         from . import session
-        if self.window and self.window.isVisible() and session.docking_available():
-            name = session.arrange_window(self.config.dock, self.config.opacity)
+        if self.window and self.window.isVisible() and not self.docked_as_panel() and session.docking_available():
+            name = session.arrange_window(self.config.dock, self.config.opacity, self.config.keep_above)
             if name:
                 QTimer.singleShot(3000, lambda: session.unload_script(name))
 
@@ -198,6 +225,9 @@ class Application:
     def hide_to_tray(self) -> None:
         """Minimise first, then hide: KWin then plays its minimise animation instead of the close effect."""
         if not self.window or not self.window.isVisible():
+            return
+        if self.docked_as_panel():                      # a panel cannot be minimised
+            self.window.hide()
             return
         self._hiding = True
         self.window.showMinimized()

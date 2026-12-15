@@ -224,7 +224,8 @@ def set_window_rule(skip_taskbar: bool, opacity: int) -> bool:
 
 # --- docking at a screen edge, opacity at once (KWin script) ----------------------------------------------------------
 # Under Wayland a program cannot place its own window. A small KWin script puts it at the left or right edge of the
-# work area (the screen without its panels), full height, keeping the window's width. It also sets the opacity
+# work area (the screen without its panels), full height, keeping the window's width – the fallback where the
+# window cannot become a panel (layershell.py). It also sets "keep above" and the opacity
 # of the open window: the window rule only acts when a window appears, and KWin keeps the old opacity of an open
 # window when the rule goes away.
 
@@ -236,6 +237,7 @@ for (var i = 0; i < all.length; i++) {
   var w = all[i];
   if (w.resourceClass != "%(app)s" || !w.normalWindow) continue;
   w.opacity = %(opacity)s;
+  w.keepAbove = %(above)s;
   if ((edge != "left" && edge != "right") || w.minimized) continue;
   var area = workspace.clientArea(KWin.MaximizeArea, w);
   var width = Math.min(w.frameGeometry.width, area.width);
@@ -264,9 +266,9 @@ def docking_available() -> bool:
 _arrange_calls = itertools.count(1)
 
 
-def arrange_window(edge: str, opacity: int) -> str | None:
-    """Set the opacity (percent) of our window and move it to the left or right screen edge, full height (any
-    other edge: it stays where it is). Returns the name of the KWin script, to unload it later, or None.
+def arrange_window(edge: str, opacity: int, keep_above: bool = False) -> str | None:
+    """Set the opacity (percent) and "keep above" of our window and move it to the left or right screen edge, full
+    height (any other edge: it stays where it is). Returns the name of the KWin script, to unload it later, or None.
 
     Each call loads the script under a new name and starts it with Scripting.start(): KWin numbers scripts by
     the length of its list (so a /Scripting/ScriptN path can belong to an older script) and unloads them only
@@ -282,7 +284,8 @@ def arrange_window(edge: str, opacity: int) -> str | None:
     try:
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(_DOCK_SCRIPT % {"app": APP_NAME, "edge": edge if edge in ("left", "right") else "",
-                                        "opacity": max(20, min(int(opacity), 100)) / 100}, encoding="utf-8")
+                                        "opacity": max(20, min(int(opacity), 100)) / 100,
+                                        "above": "true" if keep_above else "false"}, encoding="utf-8")
     except OSError as error:
         log.warning("Cannot write the window script: %s", error)
         return None

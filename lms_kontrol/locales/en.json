@@ -102,11 +102,15 @@
  "Muted": "Muted",
  "Sound on": "Sound on",
  "Window opacity": "Window opacity",
- "100 % is not transparent. Needs KDE Plasma (KWin window rule).": "100 % is not transparent. Needs KDE Plasma (KWin window rule).",
  "Dock at the screen edge": "Dock at the screen edge",
  "Off": "Off",
  "Left edge": "Left edge",
  "Right edge": "Right edge",
- "The window takes the full height of the screen at that edge.": "The window takes the full height of the screen at that edge.",
- "Needs KDE Plasma (KWin)": "Needs KDE Plasma (KWin)"
+ "Needs KDE Plasma (KWin)": "Needs KDE Plasma (KWin)",
+ "100 % is not transparent. Needs KDE Plasma (KWin window rule); a window docked as a panel stays opaque.": "100 % is not transparent. Needs KDE Plasma (KWin window rule); a window docked as a panel stays opaque.",
+ "The window becomes a panel at that edge: full height, and maximised windows leave room for it.": "The window becomes a panel at that edge: full height, and maximised windows leave room for it.",
+ "Always on top": "Always on top",
+ "Docked: always on top": "Docked: always on top",
+ "Close": "Close",
+ "Save": "Save"
 }

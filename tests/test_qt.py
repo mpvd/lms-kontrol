@@ -38,12 +38,15 @@ class WindowTest(unittest.TestCase):
             # the settings are a page of the window; Escape leaves them without saving
             results = []
             window.show_settings(results.append)
-            self.assertIs(window.stack.currentWidget(), window.settings_page)
+            page = window.settings_page
+            self.assertIsNotNone(page)
+            self.assertFalse(window.space.isEnabled())       # space toggles check boxes, not the player
             window.escape()
             app.qt.processEvents()
             self.assertEqual(results, [None])
             self.assertIsNone(window.settings_page)
-            self.assertIs(window.stack.currentWidget(), window.main_page)
+            self.assertTrue(window.space.isEnabled())
+            self.assertTrue(window.main_page.isEnabled())
             window.close()
 
 

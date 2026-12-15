@@ -37,14 +37,14 @@ class ConfigTest(unittest.TestCase):
 
     def test_window_options(self):
         cfg = config.load(self.path)
-        self.assertEqual((cfg.opacity, cfg.dock), (100, "off"))
-        cfg.opacity, cfg.dock = 85, "right"
+        self.assertEqual((cfg.opacity, cfg.dock, cfg.keep_above), (100, "off", False))
+        cfg.opacity, cfg.dock, cfg.keep_above = 85, "right", True
         config.save(cfg)
         again = config.load(self.path)
-        self.assertEqual((again.opacity, again.dock), (85, "right"))
+        self.assertEqual((again.opacity, again.dock, again.keep_above), (85, "right", True))
         self.path.write_text("[ui]\nopacity = 3\ndock = top\n", encoding="utf-8")
         bad = config.load(self.path)
-        self.assertEqual((bad.opacity, bad.dock), (20, "off"))
+        self.assertEqual((bad.opacity, bad.dock), (50, "off"))
 
     def test_bad_values_fall_back(self):
         self.path.parent.mkdir(parents=True)

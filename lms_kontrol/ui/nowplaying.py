@@ -190,8 +190,11 @@ class NowPlaying(QWidget):
         size = QSize(self.BUTTON, self.BUTTON)
         self.quieter = QToolButton(icon=icon("audio-volume-low", "audio-volume-medium"), toolTip=tr("Quieter"),
                                    autoRaise=True, iconSize=size)
-        self.mute = QToolButton(icon=icon("audio-volume-muted", "audio-volume-low"), toolTip=tr("Mute"),
-                                checkable=True, autoRaise=True, iconSize=size)
+        self._mute_icon = icon("audio-volume-muted", "audio-volume-low")
+        # greyed while the sound is on, so the button reads as "mute: off"; pressed and in full colour while muted
+        self._mute_icon_off = QIcon(self._mute_icon.pixmap(size, self.devicePixelRatioF(), QIcon.Mode.Disabled))
+        self.mute = QToolButton(icon=self._mute_icon_off, toolTip=tr("Mute"), checkable=True, autoRaise=True,
+                                iconSize=size)
         self.louder = QToolButton(icon=icon("audio-volume-high"), toolTip=tr("Louder"), autoRaise=True,
                                   iconSize=size)
         volume_buttons = QHBoxLayout()
@@ -216,6 +219,7 @@ class NowPlaying(QWidget):
         queue_header = QHBoxLayout()
         queue_header.setContentsMargins(6, 0, 0, 0)
         queue_header.addWidget(queue_title, 1)
+        queue_header.addWidget(self.sleep)
         queue_header.addWidget(self.shuffle)
         queue_header.addWidget(self.repeat)
 
@@ -236,7 +240,6 @@ class NowPlaying(QWidget):
         texts.addWidget(self.facts)
         texts.addWidget(self.format)
         texts.addStretch()
-        texts.addWidget(self.sleep, 0, Qt.AlignmentFlag.AlignLeft)
         info = QHBoxLayout()
         info.addWidget(self.cover, 0, Qt.AlignmentFlag.AlignTop)
         info.addSpacing(8)
@@ -311,6 +314,7 @@ class NowPlaying(QWidget):
             self.dial.setValue(player.volume)
         self.dial.setMuted(player.muted)
         self.mute.setChecked(player.muted)
+        self.mute.setIcon(self._mute_icon if player.muted else self._mute_icon_off)
         self.mute.setToolTip(tr("Sound on") if player.muted else tr("Mute"))
         self.shuffle.setIcon(icon("media-playlist-shuffle", "media-random-tracks-amarok"))
         self.shuffle.setText({1: tr("Songs"), 2: tr("Albums")}.get(player.shuffle, ""))

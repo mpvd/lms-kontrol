@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- Docking under Wayland makes the window a panel (layer shell via LayerShellQt): maximised windows leave room
+  for it, as for Plasma's own panels. The KWin script that only moves the window remains the fallback (X11).
+- Pin button right of the player choice: always on top.
+- Settings roll in from the right and out again, have a × at the top right and a "Save" button; the space bar
+  no longer toggles playback while they are open. Opacity is a slider from 50 to 100 %.
+- Now playing: sleep timer next to shuffle and repeat; the mute button is grey while the sound is on.
+- The decorative speaker symbol next to the player choice is gone.
+
 - Settings open as a page in the main window instead of a window of their own (only the first start still
   uses a dialog).
 - Now playing: new arrangement – queue on top (styled like the other tabs: covers, two lines, bold title),

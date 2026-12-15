@@ -12,7 +12,7 @@ import copy
 from PyQt6.QtCore import Qt, pyqtSignal
 from PyQt6.QtWidgets import (QCheckBox, QComboBox, QDialog, QDialogButtonBox, QFormLayout, QFrame, QGroupBox,
                              QHBoxLayout, QLabel, QLineEdit, QListWidget, QListWidgetItem, QMessageBox, QPushButton,
-                             QScrollArea, QSpinBox, QVBoxLayout, QWidget)
+                             QScrollArea, QSlider, QSpinBox, QToolButton, QVBoxLayout, QWidget)
 
 from .. import config as config_module
 from .. import i18n, session
@@ -26,7 +26,8 @@ ROLE = Qt.ItemDataRole.UserRole
 class SetupPage(QWidget):
     finished = pyqtSignal(bool)          # True: OK (result_config holds the new settings), False: cancelled
 
-    def __init__(self, cfg: config_module.Config, parent=None):
+    def __init__(self, cfg: config_module.Config, parent=None, closable: bool = False):
+        """closable: a small × at the top right, which leaves the page like Cancel."""
         super().__init__(parent)
         self.result_config = copy.copy(cfg)
         self._rpc = Rpc(self)
@@ -83,15 +84,25 @@ class SetupPage(QWidget):
         for code, name in i18n.available().items():
             self.language.addItem(name, code)
         self.language.setCurrentIndex(max(0, self.language.findData(cfg.language)))
-        self.opacity = QSpinBox(minimum=20, maximum=100, singleStep=5, value=cfg.opacity, suffix=" %",
-                                toolTip=tr("100 % is not transparent. Needs KDE Plasma (KWin window rule)."))
-        self.dock = QComboBox(toolTip=tr("The window takes the full height of the screen at that edge."))
+        self.opacity = QSlider(Qt.Orientation.Horizontal, minimum=config_module.MIN_OPACITY, maximum=100,
+                               singleStep=5, pageStep=10, value=cfg.opacity,
+                               toolTip=tr("100 % is not transparent. Needs KDE Plasma (KWin window rule); "
+                                          "a window docked as a panel stays opaque."))
+        self.opacity_value = QLabel(minimumWidth=44)
+        self.opacity.valueChanged.connect(lambda value: self.opacity_value.setText(f"{value} %"))
+        self.opacity_value.setText(f"{self.opacity.value()} %")
+        opacity_row = QHBoxLayout()
+        opacity_row.addWidget(self.opacity, 1)
+        opacity_row.addWidget(self.opacity_value)
+        self.dock = QComboBox(toolTip=tr("The window becomes a panel at that edge: full height, and maximised "
+                                         "windows leave room for it."))
         for name, label, picture in (("off", tr("Off"), "window"), ("left", tr("Left edge"), "go-first"),
                                      ("right", tr("Right edge"), "go-last")):
             self.dock.addItem(icon(picture), label, name)
         self.dock.setCurrentIndex(max(0, self.dock.findData(cfg.dock)))
         if not session.taskbar_rule_available():
             self.opacity.setEnabled(False)
+            self.opacity_value.setEnabled(False)
         if not session.docking_available():
             self.dock.setEnabled(False)
             self.dock.setToolTip(tr("Needs KDE Plasma (KWin)"))
@@ -118,16 +129,24 @@ class SetupPage(QWidget):
         options.addRow(self.pin)
         options.addRow(self.osd)
         options.addRow(self.mpris)
-        options.addRow(tr("Window opacity"), self.opacity)
+        options.addRow(tr("Window opacity"), opacity_row)
         options.addRow(tr("Dock at the screen edge"), self.dock)
         options.addRow(tr("Volume step"), self.step)
         options.addRow(tr("Language"), self.language)
 
         self.buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel)
+        self.buttons.button(QDialogButtonBox.StandardButton.Ok).setText(tr("Save"))
+        self.buttons.button(QDialogButtonBox.StandardButton.Ok).setIcon(icon("document-save"))
         title = QLabel(tr("Settings"))
         font = title.font()
         font.setBold(True)
         title.setFont(font)
+        title_row = QHBoxLayout()
+        title_row.addWidget(title, 1)
+        if closable:
+            close = QToolButton(icon=icon("window-close", "dialog-close"), toolTip=tr("Close"), autoRaise=True)
+            close.clicked.connect(lambda: self.finished.emit(False))
+            title_row.addWidget(close)
         self.players.setMinimumHeight(110)
         content = QWidget()
         form = QVBoxLayout(content)
@@ -140,7 +159,7 @@ class SetupPage(QWidget):
         scroll.setWidget(content)
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 10, 0, 0)
-        layout.addWidget(title)
+        layout.addLayout(title_row)
         layout.addWidget(scroll, 1)
         layout.addWidget(self.buttons)
 

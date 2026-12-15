@@ -6,10 +6,10 @@ from __future__ import annotations
 
 import time
 
-from PyQt6.QtCore import QEvent, QSettings, QSize, Qt
+from PyQt6.QtCore import QEasingCurve, QEvent, QPoint, QPropertyAnimation, QSettings, QSize, Qt
 from PyQt6.QtGui import QKeySequence, QShortcut
-from PyQt6.QtWidgets import (QComboBox, QFrame, QHBoxLayout, QInputDialog, QLabel, QMainWindow, QMenu,
-                             QStackedWidget, QTabWidget, QToolButton, QVBoxLayout, QWidget)
+from PyQt6.QtWidgets import (QComboBox, QFrame, QHBoxLayout, QInputDialog, QLabel, QMainWindow, QMenu, QTabWidget,
+                             QToolButton, QVBoxLayout, QWidget)
 
 from ..i18n import tr
 from .icons import icon
@@ -18,7 +18,22 @@ from .favorites import FavoritesView
 from .nowplaying import ControlBar, NowPlaying
 
 
+class Central(QWidget):
+    """The window's content; the settings page lies over it while it is open and always fills it."""
+
+    def __init__(self, window):
+        super().__init__()
+        self.main_window = window
+
+    def resizeEvent(self, event):
+        super().resizeEvent(event)
+        page = self.main_window.settings_page
+        if page is not None and not self.main_window.sliding():
+            page.setGeometry(self.rect())
+
+
 class MainWindow(QMainWindow):
+    SLIDE_MS = 260
     def __init__(self, app):
         super().__init__()
         self.app = app
@@ -33,10 +48,12 @@ class MainWindow(QMainWindow):
         self.state = QLabel()
         self.state.setEnabled(False)
         self.settings_button = QToolButton(icon=icon("configure"), toolTip=tr("Settings…"), autoRaise=True)
+        self.pin = QToolButton(icon=icon("window-pin", "pin"), toolTip=tr("Always on top"), checkable=True,
+                               autoRaise=True)
         header = QHBoxLayout()
         header.addWidget(self.power)
-        header.addWidget(QLabel(pixmap=icon("speaker", "audio-speakers").pixmap(22, 22)))
         header.addWidget(self.player_box)
+        header.addWidget(self.pin)
         header.addStretch()
         header.addWidget(self.state)
         header.addWidget(self.settings_button)
@@ -69,20 +86,20 @@ class MainWindow(QMainWindow):
         layout.addWidget(line)
         layout.addWidget(self.bar)
         self.settings_page = None
-        self.stack = QStackedWidget()
-        self.stack.addWidget(self.main_page)
-        central = QWidget()
-        QVBoxLayout(central).addWidget(self.stack)
-        self.setCentralWidget(central)
+        self._slide = None
+        self.central = Central(self)
+        QVBoxLayout(self.central).addWidget(self.main_page)
+        self.setCentralWidget(self.central)
 
         self.player_box.activated.connect(self._on_player_chosen)
         self.power.clicked.connect(lambda on: app.player.set_power(on))
+        self.pin.clicked.connect(app.set_keep_above)
         self.settings_button.clicked.connect(app.open_setup)
         app.player.players_changed.connect(self.update_players)
         app.player.changed.connect(self.update_state)
         app.rpc.online_changed.connect(lambda _online: self.update_state())
-        QShortcut(QKeySequence("Space"), self, activated=app.player.toggle,
-                  context=Qt.ShortcutContext.WindowShortcut)
+        self.space = QShortcut(QKeySequence("Space"), self, activated=app.player.toggle,
+                               context=Qt.ShortcutContext.WindowShortcut)
         QShortcut(QKeySequence("Ctrl+Q"), self, activated=app.quit)
         QShortcut(QKeySequence(Qt.Key.Key_Escape), self, activated=self.escape)
         QShortcut(QKeySequence(QKeySequence.StandardKey.Back), self, activated=self.go_back)
@@ -97,6 +114,14 @@ class MainWindow(QMainWindow):
         self.apply_tab_visibility()
         self.update_players()
         self.update_state()
+        self.update_pin()
+
+    def update_pin(self) -> None:
+        """Docked as a panel the window is always in front, so the button shows that and cannot be changed."""
+        docked = self.app.docked_as_panel()
+        self.pin.setEnabled(not docked)
+        self.pin.setChecked(docked or self.app.config.keep_above)
+        self.pin.setToolTip(tr("Docked: always on top") if docked else tr("Always on top"))
 
     def apply_tab_visibility(self) -> None:
         hidden = self.app.config.hidden
@@ -110,25 +135,48 @@ class MainWindow(QMainWindow):
 
     # --- settings page --------------------------------------------------------------------------------------------
     def show_settings(self, on_done) -> None:
-        """Show the settings in place of the tabs. on_done(config or None) runs when the user leaves them."""
-        if self.settings_page is None:
-            from .setup import SetupPage
-            page = self.settings_page = SetupPage(self.app.config)
+        """Roll the settings in from the right, over the tabs. on_done(config or None) runs when the user leaves."""
+        if self.settings_page is not None:
+            return
+        from .setup import SetupPage
+        page = self.settings_page = SetupPage(self.app.config, self.central, closable=True)
+        page.setAutoFillBackground(True)
 
-            def finished(ok: bool) -> None:
-                self.close_settings()
-                on_done(page.result_config if ok else None)
-            page.finished.connect(finished)
-            self.stack.addWidget(page)
-        self.stack.setCurrentWidget(self.settings_page)
+        def finished(ok: bool) -> None:
+            self.close_settings()
+            on_done(page.result_config if ok else None)
+        page.finished.connect(finished)
+        self.space.setEnabled(False)            # the space bar belongs to the check boxes now
+        width = self.central.width()
+        page.setGeometry(width, 0, width, self.central.height())
+        page.show()
+        page.raise_()
+        self._animate(page, QPoint(width, 0), QPoint(0, 0), lambda: self.main_page.setEnabled(False))
 
     def close_settings(self) -> None:
+        """Roll the settings out to the right again."""
         page = self.settings_page
-        if page is not None:
-            self.settings_page = None
-            self.stack.setCurrentWidget(self.main_page)
-            self.stack.removeWidget(page)
-            page.deleteLater()
+        if page is None:
+            return
+        self.settings_page = None
+        # first finish a slide-in that still runs (it would disable the main page at its end), then roll out
+        self._animate(page, page.pos(), QPoint(self.central.width(), 0), page.deleteLater)
+        self.space.setEnabled(True)
+        self.main_page.setEnabled(True)
+
+    def sliding(self) -> bool:
+        return self._slide is not None and self._slide.state() == QPropertyAnimation.State.Running
+
+    def _animate(self, page, start: QPoint, end: QPoint, done) -> None:
+        if self._slide is not None and self._slide.state() == QPropertyAnimation.State.Running:
+            self._slide.setCurrentTime(self._slide.totalDuration())      # finish it, so its page is cleaned up
+        animation = self._slide = QPropertyAnimation(page, b"pos", self)
+        animation.setDuration(self.SLIDE_MS)
+        animation.setEasingCurve(QEasingCurve.Type.OutCubic)
+        animation.setStartValue(start)
+        animation.setEndValue(end)
+        animation.finished.connect(done)
+        animation.start()
 
     # --- own tabs -------------------------------------------------------------------------------------------------
     def browsers(self) -> list[Browser]:
