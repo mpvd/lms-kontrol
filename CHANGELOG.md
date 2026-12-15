@@ -1,6 +1,16 @@
 # Changelog
 
-## Unreleased
+## 0.2.0 – 2026-12-15
+
+- Settings take effect at once: every change is applied and saved as it is made (a slider or quick clicks after a
+  short pause), linked players are linked or unlinked at once. Save and Cancel are gone; >| (was ×) or Esc
+  rolls the page out again. Only the dialog of the very first start still has Save. More room below the last
+  group; docking "Off" reads "Off (window)".
+- Fix: docking at the left or right edge from the settings ended lms-kontrol (the window was turned into a
+  panel after it had been a normal window, and KWin ended the Wayland connection); it now docks at once.
+- About window (ⓘ in the settings, *About…* in the tray menu): version, licence, links to the project and its
+  issues, and the versions a bug report needs (distribution, Plasma, Python, Qt/PyQt, LMS) with a copy button.
+- install.sh warns on Plasma 5 (e.g. Kubuntu 24.04): lms-kontrol is made for Plasma 6.
 
 - The player as this computer's loudspeaker: a button left of the gear (and a tray menu entry, and
   `lms-kontrol speaker on|off|toggle|status`) makes the chosen player the default output of the desktop.
