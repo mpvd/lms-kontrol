@@ -40,6 +40,12 @@ if ! "$python" -I -c 'from PyQt6 import QtDBus, QtNetwork, QtWidgets' 2>/dev/nul
   echo "         (Debian/Ubuntu: sudo apt install python3-pyqt6)" >&2
   exit 1
 fi
+plasma_version="$(plasmashell --version 2>/dev/null | grep -oE '[0-9]+(\.[0-9]+)*' | head -n1 || true)"
+if [ -n "$plasma_version" ] && [ "${plasma_version%%.*}" -lt 6 ]; then
+  echo "Note: this is KDE Plasma $plasma_version (e.g. Kubuntu 24.04), but lms-kontrol is made for Plasma 6." >&2
+  echo "      Window, tray and command line should work; tray only, opacity, docking and pinning to the" >&2
+  echo "      task bar need Plasma 6 and are greyed out or may not work." >&2
+fi
 if ! command -v busctl >/dev/null; then
   echo "Note: busctl (systemd) is missing, so the media-volume script will only change the system volume." >&2
 fi
