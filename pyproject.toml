@@ -1,4 +1,9 @@
-# Only for tools (ruff, default rules). lms-kontrol is installed with install.sh and uses the distribution's PyQt6.
+# Only for tools (ruff). lms-kontrol is installed with install.sh and uses the distribution's PyQt6.
 [tool.ruff]
 line-length = 120
 target-version = "py310"
+
+[tool.ruff.lint]
+# Fixed on purpose: newer ruff releases change their default rule set, which made CI fail without any code change.
+# These are the classic defaults the code is checked against: pyflakes (F) and the error classes E4, E7, E9.
+select = ["E4", "E7", "E9", "F"]
