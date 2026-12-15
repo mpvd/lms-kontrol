@@ -71,13 +71,16 @@ class SpeakerLogic(unittest.TestCase):
         name = "lms_kontrol.aa"
         snap = speaker.Snapshot()
         metadata = {"id": 40, "type": "PipeWire:Interface:Metadata", "props": {"metadata.name": "default"},
-                    "info": {}, "metadata": [{"subject": 0, "key": "default.configured.audio.sink",
+                    "info": None, "metadata": [{"subject": 0, "key": "default.configured.audio.sink",
                                               "value": {"name": "speakers"}}]}
         node = {"id": 83, "type": "PipeWire:Interface:Node", "info": {
             "props": {"node.name": name},
             "params": {"Props": [{"volume": 1.0, "channelVolumes": [0.125, 0.125], "mute": False}]}}}
         self.assertEqual(speaker.apply_dump(snap, [metadata, node], name), (False, False))
         self.assertEqual((snap.node_id, snap.configured, snap.volumes), (83, "speakers", [0.125, 0.125]))
+        partial = dict(metadata, metadata=[{"subject": 0, "key": "default.audio.sink", "value": {"name": "x"}}])
+        self.assertEqual(speaker.apply_dump(snap, [partial], name), (False, False))     # only other keys changed
+        self.assertEqual(snap.configured, "speakers")
         metadata["metadata"][0]["value"] = {"name": "headphones"}
         self.assertEqual(speaker.apply_dump(snap, [metadata], name), (False, True))
         self.assertEqual(speaker.apply_dump(snap, [{"id": 99, "info": None}], name), (False, False))

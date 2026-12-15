@@ -186,28 +186,35 @@ def apply_dump(snapshot: Snapshot, objects: list, name: str) -> tuple[bool, bool
         if not isinstance(entry, dict):
             continue
         info = entry.get("info")
-        if info is None:
-            if entry.get("id") == snapshot.node_id and snapshot.node_id is not None:
-                snapshot.node_id = None
-                removed = True
-            continue
         kind = entry.get("type", "")
-        if kind.endswith(":Node") and (info.get("props") or {}).get("node.name") == name:
-            snapshot.node_id = entry.get("id")
-            for props in (info.get("params") or {}).get("Props") or []:
-                if isinstance(props, dict) and "channelVolumes" in props:
-                    snapshot.volumes = list(props.get("channelVolumes") or [])
-                    snapshot.mute = bool(props.get("mute"))
-        elif kind.endswith(":Metadata") and (entry.get("props") or {}).get("metadata.name") == "default":
-            configured = None
+        if kind.endswith(":Metadata"):                    # metadata objects carry "info": null
+            if (entry.get("props") or {}).get("metadata.name") != "default":
+                continue
+            # the first dump lists every key, later ones only the changed keys (a removed key has no value)
+            configured, present = snapshot.configured, not snapshot.metadata_seen
             for item in entry.get("metadata") or []:
                 if item.get("subject") == 0 and item.get("key") == "default.configured.audio.sink":
                     value = item.get("value")
-                    configured = value.get("name") if isinstance(value, dict) else None
+                    configured, present = (value.get("name") if isinstance(value, dict) else None), True
+            if not present:
+                continue
             if not snapshot.metadata_seen or configured != snapshot.configured:
                 default_changed = snapshot.metadata_seen
                 snapshot.configured = configured
                 snapshot.metadata_seen = True
+            continue
+        if info is None:                                  # removed objects come as {"id": …, "info": null}
+            if entry.get("id") == snapshot.node_id and snapshot.node_id is not None:
+                snapshot.node_id = None
+                removed = True
+            continue
+        if kind.endswith(":Node") and (info.get("props") or {}).get("node.name") == name:
+            snapshot.node_id = entry.get("id")
+            for props in (info.get("params") or {}).get("Props") or []:
+                # empty while the device is still being set up: that is not a volume
+                if isinstance(props, dict) and props.get("channelVolumes"):
+                    snapshot.volumes = list(props["channelVolumes"])
+                    snapshot.mute = bool(props.get("mute"))
     return removed, default_changed
 
 
@@ -375,7 +382,10 @@ class Speaker(QObject):
         self._was_power = True
         self._previous_default: str | None = None
         self._our_default_set = False
-        self._volume_set = False
+        self._ready = False
+        self._slider_live = False          # PipeWire has confirmed our start value: the slider now moves the player
+        self._target: tuple[int, bool] | None = None
+        self._last_set = 0.0
         self._after_stop = []
         self._leftover_checked = False
         self._clock = QTimer(self, interval=TICK_MS, timeout=self._tick)
@@ -443,7 +453,8 @@ class Speaker(QObject):
         self._pw = Snapshot()
         self._json = JsonStream()
         self._captured.clear()
-        self._playing_seen = self._our_default_set = self._volume_set = self._preview_sent = False
+        self._playing_seen = self._our_default_set = self._ready = self._preview_sent = False
+        self._slider_live, self._target = False, None
         self._was_power = self.app.player.power
         self.state = self.STARTING
         self.changed.emit()
@@ -575,26 +586,27 @@ class Speaker(QObject):
                 if told:
                     self._release_player()
                 return
-            if self._volume_set and self._pw.volumes is not None:
-                self._slider_moved()
+            if self._ready and self._pw.volumes:
+                self._slider_report()
 
     def _device_ready(self) -> None:
         self._node_timer.stop()
         player = self.app.player
         # the slider starts at the player's volume, so nothing gets louder by switching on
+        self._ready = True
         self._set_slider(player.volume, player.muted)
-        self._volume_set = True
         self._make_default()
         self._clock_start, self._frames_sent = time.monotonic(), 0
         self._clock.start()
         self._preview_sent = True
         self.app.rpc.request(self.player_id, ["playlist", "preview", f"url:{self.url}", f"title:{self.title}"],
                              lambda _r: self.app.player.refresh(),
-                             lambda _e: self._fail(tr("Not available: {reason}", reason=tr("the server cannot be reached"))))
+                             lambda _e: self._fail(tr("Not available: {reason}",
+                                                      reason=tr("the server cannot be reached"))))
         self._connect_timer.start()
 
     def _no_device(self) -> None:
-        if self.state == self.STARTING and self._pw.node_id is None:
+        if self.state == self.STARTING and not self._ready:
             self._fail(tr("The sound device could not be created"))
 
     def _on_record_end(self) -> None:
@@ -602,22 +614,35 @@ class Speaker(QObject):
             self._fail(tr("The sound device could not be created"))
 
     def _set_slider(self, percent: int, mute: bool) -> None:
+        """Move the device's slider (the player's volume changed). Until PipeWire reports the value back, the slider
+        is not taken as the user's: a new device resets its volume once its format is settled."""
+        self._target = (percent, mute)
+        self._slider_live = False                      # older reports may still be on their way
         if self._pw.node_id is None:
             return
-        linear = linear_of(percent)
-        self._pw.volumes, self._pw.mute = [linear] * CHANNELS, mute
-        volumes = ", ".join(f"{linear:.6f}" for _ in range(CHANNELS))
+        self._last_set = time.monotonic()
+        volumes = ", ".join(f"{linear_of(percent):.6f}" for _ in range(CHANNELS))
         _run(["pw-cli", "set-param", str(self._pw.node_id), "Props",
               f"{{ channelVolumes: [ {volumes} ], mute: {'true' if mute else 'false'} }}"])
 
-    def _slider_moved(self) -> None:
-        """The device's slider (Plasma, keys, a wheel) is the player's volume."""
+    def _slider_report(self) -> None:
+        """PipeWire reported the device's volume: confirmation of ours, or the user moved the slider (Plasma, keys,
+        a wheel) – then it is the player's volume."""
+        reported = (percent_of(self._pw.volumes), self._pw.mute)
+        if self._target is None or reported == self._target:
+            self._slider_live = self._target is not None
+            return
+        if not self._slider_live:
+            if time.monotonic() - self._last_set > 0.3:
+                self._set_slider(*self._target)
+            return
+        log.debug("Speaker: slider %s %% %s (was %s)", reported[0], "muted" if reported[1] else "", self._target)
+        self._target = reported
         player = self.app.player
-        percent = percent_of(self._pw.volumes)
-        if percent != player.volume:
-            player.set_volume(percent)
-        if self._pw.mute != player.muted:
-            player.set_muted(self._pw.mute)
+        if reported[0] != player.volume:
+            player.set_volume(reported[0])
+        if reported[1] != player.muted:
+            player.set_muted(reported[1])
 
     # --- the player ---------------------------------------------------------------------------------------------------
     def _on_player(self) -> None:
@@ -642,7 +667,7 @@ class Speaker(QObject):
             self._leave(tr("{player} is being used there; the sound stays on this computer",
                            player=self.player_name), pause_others=True)
             return
-        if self._volume_set and (percent_of(self._pw.volumes or []) != player.volume or self._pw.mute != player.muted):
+        if self._ready and (player.volume, player.muted) != self._target:
             self._set_slider(player.volume, player.muted)
 
     def _release_player(self, done=None) -> None:
