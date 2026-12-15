@@ -40,7 +40,8 @@ Everything goes into your home directory; no root rights are needed. To update, 
 again. `./uninstall.sh` removes it (`--purge` also removes the settings).
 
 On the first start a dialog asks for the server and the player. Later the settings roll in from the right over the
-main window (gear button or tray menu; × at the top right or <kbd>Esc</kbd> leaves them without saving), or with `lms-kontrol --setup`.
+main window (gear button or tray menu, or `lms-kontrol --setup`). Every change takes effect and is saved at once;
+<kbd>&gt;|</kbd> at the top right or <kbd>Esc</kbd> rolls them out again; ⓘ next to it opens *About*.
 They also set the behaviour:
 
 | Setting | Effect |
@@ -61,13 +62,13 @@ They also set the behaviour:
 
 | Where | What |
 |---|---|
-| Tray icon | left click: show/hide the window, middle click: play/pause, right click: menu with favorites and player choice |
+| Tray icon | left click: show/hide the window, middle click: play/pause, right click: menu with favorites, player choice, settings and *About…* |
 | Favorites tab | double-click plays; drag to sort; right click: rename/delete; <kbd>F2</kbd>, <kbd>Del</kbd> |
 | Home tab | the server's home menu; click opens or plays; right click: play now, play next, add to queue, add to favorites (also for station folders, e.g. RadioBrowser results), more |
 | My Music tab | your library directly: artists, albums, genres, folders, playlists … |
 | Own tabs and start page | right click on a folder or app (e.g. *My Stations*): *Open as own tab* or *Show on start page*. Tabs can be dragged, renamed and removed (right click on the tab); saved in `~/.config/lms-kontrol/layout.json` |
 | Now playing tab | queue on top (with covers, shuffle off/songs/albums, repeat off/song/queue; double-click jumps, right click removes); sleep timer next to shuffle and repeat; below it cover and track details on the left, the volume knob with the value in digital figures on the right (drag, click or scroll; quieter / mute / louder – the mute button is grey while the sound is on and pressed while muted, and the volume symbol in the control bar shows it); seek bar with elapsed and remaining time |
-| Linked players (settings) | check the players that play in sync with the chosen one (LMS sync); applied on *Save* |
+| Linked players (settings) | check the players that play in sync with the chosen one (LMS sync); applied at once |
 | Speaker button (left of the gear) | this computer's sound on the player on/off, see below; the same in the tray menu |
 | Pin button (right of the player choice) | always on top (KWin); a docked window is always on top anyway |
 | Window | <kbd>Space</kbd> play/pause, <kbd>Esc</kbd> back/hide, <kbd>Ctrl</kbd>+<kbd>Q</kbd> quit |

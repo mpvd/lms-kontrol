@@ -24,5 +24,5 @@ Every language is one file in [`lms_kontrol/locales/`](lms_kontrol/locales/); th
 
 ## Bug reports
 
-Please include your distribution, Plasma version (`plasmashell --version`), LMS version and the end of
+Please include the versions from *About lms-kontrol* (button *Copy for a bug report*) and the end of
 `~/.local/state/lms-kontrol/lms-kontrol.log`.

@@ -150,18 +150,21 @@ class MainWindow(QMainWindow):
                     break
 
     # --- settings page --------------------------------------------------------------------------------------------
-    def show_settings(self, on_done) -> None:
-        """Roll the settings in from the right, over the tabs. on_done(config or None) runs when the user leaves."""
+    def show_settings(self, on_change, on_links) -> None:
+        """Roll the settings in from the right, over the tabs. Every change takes effect at once:
+        on_change(page) applies the changed settings, on_links(commands) links or unlinks players."""
         if self.settings_page is not None:
             return
         from .setup import SetupPage
-        page = self.settings_page = SetupPage(self.app.config, self.central, closable=True)
+        page = self.settings_page = SetupPage(self.app.config, self.central, closable=True, instant=True)
         page.setAutoFillBackground(True)
+        page.changed.connect(lambda: on_change(page))
+        page.links_changed.connect(on_links)
+        page.about_requested.connect(self.app.open_about)
 
-        def finished(ok: bool) -> None:
-            self.last_sync_commands = page.sync_commands if ok else []
+        def finished(_ok: bool) -> None:
+            page.flush()                        # a change still waiting for its pause
             self.close_settings()
-            on_done(page.result_config if ok else None)
         page.finished.connect(finished)
         self.space.setEnabled(False)            # the space bar belongs to the check boxes now
         width = self.central.width()

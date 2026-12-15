@@ -4,6 +4,7 @@
 
 from __future__ import annotations
 
+import copy
 import logging
 import signal
 import sys
@@ -47,6 +48,7 @@ class Application:
         self.osd = Osd()
         self.window = None
         self.tray = None
+        self._about = None
         self._hiding = False
         self._pending_sync: list[tuple[str, list]] = []
         self.activity = None
@@ -110,7 +112,7 @@ class Application:
         """The settings: a page in the main window, or a dialog of their own at the first start (no window yet)."""
         if self.window is not None and not first:
             self.show_window()
-            self.window.show_settings(self._settings_done)
+            self.window.show_settings(self._settings_changed, self._links_changed)
             return True
         from .ui.setup import SetupDialog
         dialog = SetupDialog(self.config, self.window)
@@ -122,11 +124,26 @@ class Application:
             self.send_sync()
         return True
 
-    def _settings_done(self, cfg) -> None:
-        if cfg is None or not self.window:
-            return
-        self.apply_settings(cfg)
-        self._pending_sync = self.window.last_sync_commands
+    def open_about(self) -> None:
+        """One About window at a time; a second call brings it to the front."""
+        from .ui.about import AboutDialog
+        if self._about is None:
+            self._about = AboutDialog(self)
+            self._about.destroyed.connect(lambda *_: setattr(self, "_about", None))
+        self._about.show()
+        self._about.raise_()
+        self._about.activateWindow()
+
+    def _settings_changed(self, page) -> None:
+        """A change on the settings page: applied and saved at once. The page writes only the settings that
+        changed into a copy, so a player chosen in the window meanwhile is kept."""
+        cfg = copy.copy(self.config)
+        page.fill_changes(cfg)
+        if cfg != self.config:
+            self.apply_settings(cfg)
+
+    def _links_changed(self, commands: list) -> None:
+        self._pending_sync = list(commands)
         self.send_sync()
 
     def send_sync(self) -> None:
@@ -341,6 +358,7 @@ class Application:
             self._speaker_action.triggered.connect(lambda _checked: self.speaker.toggle())
             menu.addSeparator()
             menu.addAction(icon("configure"), tr("Settings…"), self.open_setup)
+            menu.addAction(icon("help-about"), tr("About…"), self.open_about)
             menu.addAction(icon("application-exit"), tr("Quit"), self.quit)
             self.tray.setContextMenu(menu)
             self._tray_disabled = None

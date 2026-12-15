@@ -2,16 +2,18 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Setup: find the server, choose the player, a few options. Everything is stored, so it is asked only once.
 
-SetupPage is shown inside the main window; SetupDialog wraps it for the very first start, before there is a window.
+SetupPage is shown inside the main window, where every change takes effect at once (instant=True: no Save and
+Cancel, the page only reports what changed). SetupDialog wraps it for the very first start, before there is a
+window; there the choices are kept until Save.
 """
 
 from __future__ import annotations
 
 import copy
 
-from PyQt6.QtCore import Qt, pyqtSignal
+from PyQt6.QtCore import Qt, QTimer, pyqtSignal
 from PyQt6.QtWidgets import (QCheckBox, QComboBox, QDialog, QDialogButtonBox, QFormLayout, QFrame, QGroupBox,
-                             QHBoxLayout, QLabel, QLineEdit, QListWidget, QListWidgetItem, QMessageBox, QPushButton,
+                             QHBoxLayout, QLabel, QLineEdit, QListWidget, QListWidgetItem, QPushButton,
                              QScrollArea, QSlider, QSpinBox, QToolButton, QVBoxLayout, QWidget)
 
 from .. import config as config_module
@@ -34,12 +36,20 @@ class CompactList(QListWidget):
 
 
 class SetupPage(QWidget):
-    finished = pyqtSignal(bool)          # True: OK (result_config holds the new settings), False: cancelled
+    finished = pyqtSignal(bool)          # True: OK (result_config holds the new settings), False: cancelled/closed
+    changed = pyqtSignal()               # instant: settings changed, fill() writes them into a config
+    links_changed = pyqtSignal(list)     # instant: (player, command) pairs that link or unlink players
+    about_requested = pyqtSignal()       # closable: the About button
+    CHANGE_DELAY_MS = 300                # a slider or several quick clicks become one change
 
-    def __init__(self, cfg: config_module.Config, parent=None, closable: bool = False):
-        """closable: a small × at the top right, which leaves the page like Cancel."""
+    def __init__(self, cfg: config_module.Config, parent=None, closable: bool = False, instant: bool = False):
+        """closable: a small >| at the top right, which leaves the page. instant: no Save/Cancel; every change is
+        reported with changed (after a short pause) and links_changed."""
         super().__init__(parent)
         self.result_config = copy.copy(cfg)
+        self.instant = instant
+        self._touched: set[str] = set()
+        self._change_timer = QTimer(self, singleShot=True, interval=self.CHANGE_DELAY_MS, timeout=self.flush)
         self._rpc = Rpc(self)
         self._discovery = Discovery(self)
 
@@ -107,6 +117,10 @@ class SetupPage(QWidget):
         for code, name in i18n.available().items():
             self.language.addItem(name, code)
         self.language.setCurrentIndex(max(0, self.language.findData(cfg.language)))
+        self.language_hint = QLabel(tr("The new language is used after restarting lms-kontrol."), wordWrap=True)
+        self.language_hint.setEnabled(False)
+        self.language.currentIndexChanged.connect(
+            lambda _index: self.language_hint.setVisible(self.language.currentData() != cfg.language))
         self.opacity = QSlider(Qt.Orientation.Horizontal, minimum=config_module.MIN_OPACITY, maximum=100,
                                singleStep=5, pageStep=10, value=cfg.opacity,
                                toolTip=tr("100 % is not transparent. Needs KDE Plasma (KWin window rule); "
@@ -119,7 +133,7 @@ class SetupPage(QWidget):
         opacity_row.addWidget(self.opacity_value)
         self.dock = QComboBox(toolTip=tr("The window becomes a panel at that edge: full height, and maximised "
                                          "windows leave room for it."))
-        for name, label, picture in (("off", tr("Off"), "window"), ("left", tr("Left edge"), "go-first"),
+        for name, label, picture in (("off", tr("Off (window)"), "window"), ("left", tr("Left edge"), "go-first"),
                                      ("right", tr("Right edge"), "go-last")):
             self.dock.addItem(icon(picture), label, name)
         self.dock.setCurrentIndex(max(0, self.dock.findData(cfg.dock)))
@@ -156,6 +170,8 @@ class SetupPage(QWidget):
         options.addRow(tr("Dock at the screen edge"), self.dock)
         options.addRow(tr("Volume step"), self.step)
         options.addRow(tr("Language"), self.language)
+        options.addRow(self.language_hint)
+        self.language_hint.hide()
 
         self.buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel)
         self.buttons.button(QDialogButtonBox.StandardButton.Ok).setText(tr("Save"))
@@ -167,14 +183,18 @@ class SetupPage(QWidget):
         title_row = QHBoxLayout()
         title_row.addWidget(title, 1)
         if closable:
-            close = QToolButton(icon=icon("window-close", "dialog-close"), toolTip=tr("Close"), autoRaise=True)
+            about = QToolButton(icon=icon("help-about"), toolTip=tr("About lms-kontrol"), autoRaise=True)
+            about.clicked.connect(self.about_requested)
+            title_row.addWidget(about)
+            # >| : the page rolls out to the right; a × would look like quitting the program
+            close = QToolButton(icon=icon("go-last", "go-next"), toolTip=tr("Hide settings"), autoRaise=True)
             close.clicked.connect(lambda: self.finished.emit(False))
             title_row.addWidget(close)
         for view in (self.players, self.linked):          # may shrink to two rows before the page scrolls
             view.setMinimumHeight(2 * (max(view.fontMetrics().height(), 16) + 8) + 2 * view.frameWidth())
         content = QWidget()
         form = QVBoxLayout(content)
-        form.setContentsMargins(0, 0, 4, 0)
+        form.setContentsMargins(0, 0, 4, 12 if instant else 0)     # without buttons: room below the last group
         form.addWidget(server_box)
         form.addWidget(player_box, 2)
         form.addWidget(linked_box, 1)
@@ -188,6 +208,7 @@ class SetupPage(QWidget):
         layout.addLayout(title_row)
         layout.addWidget(scroll, 1)
         layout.addWidget(self.buttons)
+        self.buttons.setVisible(not instant)
 
         self.buttons.accepted.connect(self._accept)
         self.buttons.rejected.connect(lambda: self.finished.emit(False))
@@ -200,7 +221,8 @@ class SetupPage(QWidget):
         self._update_show_in()
         self._discovery.found.connect(self._on_found)
         self._discovery.finished.connect(self._on_discovery_done)
-        self.players.itemDoubleClicked.connect(lambda _item: self._accept())
+        if not instant:
+            self.players.itemDoubleClicked.connect(lambda _item: self._accept())
         self.players.itemSelectionChanged.connect(self._update_ok)
         self.players.itemSelectionChanged.connect(self._fill_linked)
 
@@ -211,6 +233,61 @@ class SetupPage(QWidget):
         else:
             self._discover()
         self._update_ok()
+        if instant:
+            self._connect_instant()
+
+    # --- instant mode: report changes ------------------------------------------------------------------------------
+    def _connect_instant(self) -> None:
+        """Connected only now, so filling the page above reports nothing."""
+        def touch(*keys):
+            return lambda *_args: self._touch(*keys)
+        # the server fields alone change nothing: they take effect with the player chosen from that server
+        self.port.editingFinished.connect(self._load_players)
+        self.user.editingFinished.connect(self._load_players)
+        self.players.itemSelectionChanged.connect(
+            lambda: self.players.currentItem() is not None and self._touch("player"))
+        self.linked.itemChanged.connect(self._on_link_toggled)
+        self.show_in.currentIndexChanged.connect(touch("show_in"))
+        self.close_to_tray.toggled.connect(touch("close_to_tray"))
+        self.hidden.toggled.connect(touch("start_hidden"))
+        self.osd.toggled.connect(touch("osd"))
+        self.mpris.toggled.connect(touch("mpris"))
+        self.step.valueChanged.connect(touch("volume_step"))
+        self.opacity.valueChanged.connect(touch("opacity"))
+        self.dock.currentIndexChanged.connect(touch("dock"))
+        self.language.currentIndexChanged.connect(touch("language"))
+        for box in self.tab_boxes.values():
+            box.toggled.connect(touch("hidden_tabs"))
+        self.autostart.toggled.connect(session.set_autostart)
+        self.pin.toggled.connect(self._on_pin_toggled)
+
+    def _touch(self, *keys: str) -> None:
+        self._touched.update(keys)
+        self._change_timer.start()
+
+    def flush(self) -> None:
+        """Report pending changes now (also when the page is left before the pause is over)."""
+        self._change_timer.stop()
+        if self._touched:
+            self.changed.emit()
+
+    def _on_pin_toggled(self, on: bool) -> None:
+        if self._pinned_before is not None and not (self.show_in.currentData() == "tray" and on):
+            session.set_pinned(on)
+
+    def _on_link_toggled(self, _item) -> None:
+        commands = self._linked_commands()
+        if not commands:
+            return
+        chosen = self._chosen_id()
+        wanted = {self.linked.item(row).data(ROLE) for row in range(self.linked.count())
+                  if self.linked.item(row).checkState() == Qt.CheckState.Checked}
+        shown = {self.linked.item(row).data(ROLE) for row in range(self.linked.count())}
+        kept = self._partners(chosen) - shown                 # linked players that are not listed stay linked
+        groups = [group - wanted - {chosen} for group in self._groups if chosen not in group]
+        group = {chosen} | wanted | kept
+        self._groups = [g for g in groups if len(g) > 1] + ([group] if len(group) > 1 else [])
+        self.links_changed.emit(commands)
 
     # --- server ----------------------------------------------------------------------------------------------------
     def _host(self) -> str:
@@ -304,6 +381,7 @@ class SetupPage(QWidget):
         return set()
 
     def _fill_linked(self) -> None:
+        self.linked.blockSignals(True)                         # filling is no change of the links
         self.linked.clear()
         chosen = self._chosen_id()
         partners = self._partners(chosen)
@@ -316,6 +394,7 @@ class SetupPage(QWidget):
             item.setFlags(item.flags() | Qt.ItemFlag.ItemIsUserCheckable)
             item.setCheckState(Qt.CheckState.Checked if player_id in partners else Qt.CheckState.Unchecked)
             self.linked.addItem(item)
+        self.linked.blockSignals(False)
         self.linked_hint.setText("" if self.linked.count() else tr("No other player is connected."))
 
     def _linked_commands(self) -> list[tuple[str, list]]:
@@ -346,36 +425,53 @@ class SetupPage(QWidget):
         self.close_to_tray.setEnabled(mode != "taskbar")
         self.pin.setEnabled(self._pinned_before is not None and mode != "tray")
 
-    def _accept(self) -> None:
+    def fill(self, cfg: config_module.Config, keys: set[str] | None = None) -> None:
+        """Write the page's choices into cfg: all of them, or (instant) only those changed since the last fill."""
+        if keys is None:
+            keys = set(self._GETTERS) | {"player"}
+        else:
+            keys, self._touched = set(keys), set()
         item = self.players.currentItem()
-        if item is None:
+        if "player" in keys and item is not None:
+            player = item.data(ROLE) or {}
+            cfg.host = self._host()
+            cfg.port = self.port.value()
+            cfg.user = self.user.text().strip()
+            cfg.player_id = player.get("playerid", "")
+            cfg.player_name = player.get("name", "")
+        for key, getter in self._GETTERS.items():
+            if key in keys:
+                setattr(cfg, key, getter(self))
+
+    _GETTERS = {
+        "show_in": lambda page: page.show_in.currentData(),
+        "hidden_tabs": lambda page: ",".join(name for name, box in page.tab_boxes.items() if not box.isChecked()),
+        "close_to_tray": lambda page: page.close_to_tray.isChecked(),
+        "start_hidden": lambda page: page.hidden.isChecked(),
+        "osd": lambda page: page.osd.isChecked(),
+        "mpris": lambda page: page.mpris.isChecked(),
+        "volume_step": lambda page: page.step.value(),
+        "opacity": lambda page: page.opacity.value(),
+        "dock": lambda page: page.dock.currentData(),
+        "language": lambda page: page.language.currentData(),
+    }
+
+    def fill_changes(self, cfg: config_module.Config) -> None:
+        """Instant: write only what changed since the last call into cfg."""
+        self.fill(cfg, self._touched)
+
+    def _accept(self) -> None:
+        """Save (first start): everything at once."""
+        if self.players.currentItem() is None:
             return
-        player = item.data(ROLE)
         cfg = self.result_config
-        cfg.host = self._host()
-        cfg.port = self.port.value()
-        cfg.user = self.user.text().strip()
-        cfg.player_id = player.get("playerid", "")
-        cfg.player_name = player.get("name", "")
-        cfg.show_in = self.show_in.currentData()
-        cfg.hidden_tabs = ",".join(name for name, box in self.tab_boxes.items() if not box.isChecked())
-        cfg.close_to_tray = self.close_to_tray.isChecked()
-        cfg.start_hidden = self.hidden.isChecked()
+        self.fill(cfg)
         if self.autostart.isChecked() != session.autostart_enabled():
             session.set_autostart(self.autostart.isChecked())
         if self._pinned_before is not None and self.pin.isChecked() != self._pinned_before \
                 and not (cfg.show_in == "tray" and self.pin.isChecked()):
             session.set_pinned(self.pin.isChecked())
-        cfg.osd = self.osd.isChecked()
-        cfg.mpris = self.mpris.isChecked()
-        cfg.volume_step = self.step.value()
-        cfg.opacity = self.opacity.value()
-        cfg.dock = self.dock.currentData()
         self.sync_commands = self._linked_commands()
-        language = self.language.currentData()
-        if language != cfg.language:
-            cfg.language = language
-            QMessageBox.information(self, tr("Language"), tr("The new language is used after restarting lms-kontrol."))
         self.finished.emit(True)
 
 

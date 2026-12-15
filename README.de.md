@@ -39,8 +39,8 @@ Alles landet im Home-Verzeichnis, Root-Rechte sind nicht nötig. Aktualisieren: 
 `./install.sh`. Entfernen: `./uninstall.sh` (`--purge` löscht auch die Einstellungen).
 
 Beim ersten Start fragt ein Dialog nach Server und Player. Später rollen die Einstellungen von rechts über das
-Hauptfenster (Zahnrad-Knopf oder Menü des Symbols; × oben rechts oder <kbd>Esc</kbd> verlässt sie ohne Speichern) oder mit
-`lms-kontrol --setup`. Dort steht auch das Verhalten:
+Hauptfenster (Zahnrad-Knopf oder Menü des Symbols, oder `lms-kontrol --setup`). Jede Änderung gilt sofort und wird
+gespeichert; <kbd>&gt;|</kbd> oben rechts oder <kbd>Esc</kbd> klappt sie wieder ein; ⓘ daneben öffnet *Über*. Dort steht auch das Verhalten:
 
 | Einstellung | Wirkung |
 |---|---|
@@ -60,13 +60,13 @@ Hauptfenster (Zahnrad-Knopf oder Menü des Symbols; × oben rechts oder <kbd>Esc
 
 | Wo | Was |
 |---|---|
-| Symbol im Systemabschnitt | Linksklick: Fenster ein/aus, Mittelklick: Abspielen/Pause, Rechtsklick: Menü mit Favoriten und Player-Wahl |
+| Symbol im Systemabschnitt | Linksklick: Fenster ein/aus, Mittelklick: Abspielen/Pause, Rechtsklick: Menü mit Favoriten, Player-Wahl, Einstellungen und *Über …* |
 | Favoriten | Doppelklick spielt; Ziehen sortiert; Rechtsklick: umbenennen/löschen; <kbd>F2</kbd>, <kbd>Entf</kbd> |
 | Home | das Hauptmenü des Servers; Klick öffnet oder spielt; Rechtsklick: jetzt abspielen, als Nächstes, anhängen, zu Favoriten (auch direkt auf RadioBrowser-Suchergebnissen), mehr |
 | Meine Musik | direkt deine Bibliothek: Interpreten, Alben, Genres, Ordner, Wiedergabelisten … |
 | Eigene Reiter und Startseite | Rechtsklick auf einen Ordner oder eine App (z. B. *My Stations*): *Als eigenen Reiter öffnen* oder *Auf der Startseite anzeigen*. Reiter lassen sich verschieben, umbenennen und entfernen (Rechtsklick auf den Reiter); gespeichert in `~/.config/lms-kontrol/layout.json` |
 | Läuft | oben die Warteschlange (mit Covern, Zufall aus/Titel/Alben, Wiederholen aus/Titel/alle; Doppelklick springt, Rechtsklick entfernt); Sleep-Timer neben Zufall und Wiederholen; darunter links Cover und Titelangaben, rechts der Lautstärke-Drehregler mit dem Wert in Digitalziffern (ziehen, klicken oder scrollen; leiser / lautlos / lauter – der Lautlos-Knopf ist grau, solange der Ton an ist, und gedrückt, solange stumm ist, und das Lautstärke-Symbol in der Steuerleiste zeigt es); Sprunglinie mit gespielter und restlicher Zeit |
-| Verlinkte Player (Einstellungen) | angehakte Player spielen synchron mit dem gewählten (LMS-Sync); gilt mit *Speichern* |
+| Verlinkte Player (Einstellungen) | angehakte Player spielen synchron mit dem gewählten (LMS-Sync); gilt sofort |
 | Lautsprecher-Knopf (links neben dem Zahnrad) | Ton dieses Rechners auf dem Player an/aus, siehe unten; dasselbe im Menü des Systemabschnitts |
 | Pin-Knopf (rechts neben der Playerauswahl) | immer im Vordergrund (KWin); angedockt ist das Fenster das ohnehin |
 | Fenster | <kbd>Leertaste</kbd> Abspielen/Pause, <kbd>Esc</kbd> zurück/verbergen, <kbd>Strg</kbd>+<kbd>Q</kbd> beenden |

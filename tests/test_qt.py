@@ -1,6 +1,7 @@
 # SPDX-FileCopyrightText: 2026 mpvd
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Builds the window without a server (offscreen), so broken widgets show up in CI."""
+import copy
 import os
 import sys
 import unittest
@@ -46,15 +47,27 @@ class WindowTest(unittest.TestCase):
                 app.speaker.start()                          # refused, nothing started
                 self.assertEqual(app.speaker.state, "off")
             self.assertEqual(app.run_command(["nonsense"])[:5], "error")
-            # the settings are a page of the window; Escape leaves them without saving
-            results = []
-            window.show_settings(results.append)
+            # the settings are a page of the window; every change takes effect at once, Escape only leaves
+            changes, links = [], []
+            window.show_settings(changes.append, links.append)
             page = window.settings_page
             self.assertIsNotNone(page)
+            self.assertFalse(page.buttons.isVisible())       # no Save / Cancel
             self.assertFalse(window.space.isEnabled())       # space toggles check boxes, not the player
-            window.escape()
             app.qt.processEvents()
-            self.assertEqual(results, [None])
+            self.assertEqual(changes, [])                    # opening the page changes nothing
+            before = copy.copy(app.config)
+            before.player_id = "zz"                          # chosen in the window meanwhile: kept
+            page.osd.setChecked(not before.osd)
+            page.step.setValue(7)
+            self.assertEqual(changes, [])                    # reported after a short pause, as one change
+            window.escape()                                  # leaving reports what is still waiting
+            app.qt.processEvents()
+            self.assertEqual(changes, [page])
+            after = copy.copy(before)
+            page.fill_changes(after)
+            self.assertEqual((after.osd, after.volume_step, after.player_id), (not before.osd, 7, "zz"))
+            self.assertEqual(after.dock, before.dock)
             self.assertIsNone(window.settings_page)
             self.assertTrue(window.space.isEnabled())
             self.assertTrue(window.main_page.isEnabled())
@@ -90,6 +103,58 @@ class SetupPageTest(unittest.TestCase):
                                    else Qt.CheckState.Checked)
             self.assertEqual(page._linked_commands(), [("aa", ["sync", "cc"]), ("bb", ["sync", "-"])])
             app.processEvents()
+
+    def test_instant_links(self):
+        import tempfile
+        from PyQt6.QtCore import Qt
+        with tempfile.TemporaryDirectory() as home:
+            os.environ["XDG_CONFIG_HOME"] = home
+            os.environ["XDG_STATE_HOME"] = home
+            app = QApplication.instance() or QApplication([])
+            from lms_kontrol import config
+            from lms_kontrol.ui.setup import SetupPage
+            page = SetupPage(config.Config(player_id="aa", player_name="Kitchen"), instant=True)
+            sent, changes = [], []
+            page.links_changed.connect(sent.append)
+            page.changed.connect(lambda: changes.append(True))
+            page._on_players({"players_loop": [{"playerid": "aa", "name": "Kitchen", "connected": 1},
+                                               {"playerid": "bb", "name": "Bath", "connected": 1}]})
+            page._on_groups({"syncgroups_loop": []})
+            page.flush()
+            # the list was filled anew, but with the same player: fill_changes leaves the settings as they are
+            cfg = config.Config(host="lms.lan", player_id="aa", player_name="Kitchen")
+            page.fill_changes(cfg)
+            self.assertEqual(cfg.player_id, "aa")
+            self.assertEqual(sent, [])                       # filling the list links nothing
+            item = page.linked.item(0)
+            item.setCheckState(Qt.CheckState.Checked)        # link bb at once
+            item.setCheckState(Qt.CheckState.Unchecked)      # and unlink it again
+            self.assertEqual(sent, [[("aa", ["sync", "bb"])], [("bb", ["sync", "-"])]])
+            app.processEvents()
+
+
+@unittest.skipIf(QApplication is None, "PyQt6 not installed")
+class AboutTest(unittest.TestCase):
+    def test_facts(self):
+        import types
+        app = QApplication.instance() or QApplication([])
+        from lms_kontrol import __version__
+        from lms_kontrol.ui.about import AboutDialog
+        answers = []
+        rpc = types.SimpleNamespace(request=lambda player, command, ok, error=None: answers.append((command, ok, error)))
+        dialog = AboutDialog(types.SimpleNamespace(rpc=rpc))
+        self.assertEqual(answers[0][0], ["version", "?"])
+        answers[0][1]({"_version": "9.1.0"})
+        text = dialog.text()
+        self.assertIn(f"lms-kontrol: {__version__}", text)
+        self.assertIn("Server: Lyrion Music Server 9.1.0", text)        # English, for an issue
+        self.assertIn("Qt / PyQt: ", text)
+        answers[0][2]("refused")
+        self.assertIn("Server: not reachable", dialog.text())
+        dialog.copy_facts()
+        self.assertEqual(app.clipboard().text(), dialog.text())
+        dialog.close()
+        app.processEvents()
 
 
 class CliTest(unittest.TestCase):
