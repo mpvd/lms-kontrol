@@ -4,7 +4,8 @@
 
 from __future__ import annotations
 
-from PyQt6.QtGui import QIcon
+from PyQt6.QtCore import QSize
+from PyQt6.QtGui import QColor, QIcon, QPainter
 from PyQt6.QtWidgets import QApplication, QStyle
 
 SP = QStyle.StandardPixmap
@@ -33,6 +34,30 @@ FALLBACK = {
     "audio-speakers": SP.SP_MediaVolume,
     "lms-kontrol": SP.SP_MediaVolume,
 }
+
+
+def tinted(base: QIcon, color: QColor, size: int) -> QIcon:
+    """The icon in one colour (e.g. the text colour: light on a dark scheme), drawn sharp on HiDPI screens."""
+    scale = 2
+    picture = base.pixmap(QSize(size * scale, size * scale))
+    if picture.isNull():
+        return base
+    painter = QPainter(picture)
+    painter.setCompositionMode(QPainter.CompositionMode.CompositionMode_SourceIn)
+    painter.fillRect(picture.rect(), color)
+    painter.end()
+    picture.setDevicePixelRatio(scale)
+    result = QIcon(picture)
+    faded = QColor(color)
+    faded.setAlphaF(0.35)
+    disabled = base.pixmap(QSize(size * scale, size * scale))
+    painter = QPainter(disabled)
+    painter.setCompositionMode(QPainter.CompositionMode.CompositionMode_SourceIn)
+    painter.fillRect(disabled.rect(), faded)
+    painter.end()
+    disabled.setDevicePixelRatio(scale)
+    result.addPixmap(disabled, QIcon.Mode.Disabled)
+    return result
 
 
 def icon(*names: str) -> QIcon:

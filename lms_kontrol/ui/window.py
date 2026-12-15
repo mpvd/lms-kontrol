@@ -7,12 +7,12 @@ from __future__ import annotations
 import time
 
 from PyQt6.QtCore import QEasingCurve, QEvent, QPoint, QPropertyAnimation, QSettings, QSize, Qt
-from PyQt6.QtGui import QKeySequence, QShortcut
+from PyQt6.QtGui import QKeySequence, QPalette, QShortcut
 from PyQt6.QtWidgets import (QComboBox, QFrame, QHBoxLayout, QInputDialog, QLabel, QMainWindow, QMenu, QTabWidget,
                              QToolButton, QVBoxLayout, QWidget)
 
 from ..i18n import tr
-from .icons import icon
+from .icons import icon, tinted
 from .browser import Browser
 from .favorites import FavoritesView
 from .nowplaying import ControlBar, NowPlaying
@@ -48,7 +48,10 @@ class MainWindow(QMainWindow):
         self.state = QLabel()
         self.state.setEnabled(False)
         self.settings_button = QToolButton(icon=icon("configure"), toolTip=tr("Settings…"), autoRaise=True)
-        self.speaker_button = QToolButton(icon=icon("audio-speakers", "audio-card"), checkable=True, autoRaise=True)
+        self.speaker_button = QToolButton(checkable=True, autoRaise=True, iconSize=QSize(28, 28))
+        self.speaker_button.setMinimumSize(40, 40)
+        self._speaker_icon = icon("audio-speakers-symbolic", "audio-volume-high-symbolic", "audio-volume-high",
+                                  "audio-speakers")
         self.pin = QToolButton(icon=icon("window-pin", "pin"), toolTip=tr("Always on top"), checkable=True,
                                autoRaise=True)
         header = QHBoxLayout()
@@ -124,6 +127,9 @@ class MainWindow(QMainWindow):
         """Pressed while the player plays this computer's sound; the tool tip says why it is unavailable."""
         speaker = self.app.speaker
         _label, tip = self.app.speaker_text()
+        # one colour, so it stands out on any scheme: the text colour, the accent colour while it is on
+        role = QPalette.ColorRole.Highlight if speaker.active else QPalette.ColorRole.WindowText
+        self.speaker_button.setIcon(tinted(self._speaker_icon, self.palette().color(role), 28))
         self.speaker_button.setChecked(speaker.active)
         self.speaker_button.setToolTip(tip)
         self.speaker_button.setEnabled(speaker.active or not speaker.unavailable())
