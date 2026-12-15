@@ -12,6 +12,7 @@
 | `lms_kontrol/app.py` | argument parsing; quick command path without widgets |
 | `lms_kontrol/oneshot.py` | commands when no instance runs (plain `urllib`) |
 | `lms_kontrol/layershell.py` | docking as a panel: LayerShellQt's C++ API through ctypes |
+| `lms_kontrol/speaker.py` | the player as loudspeaker: PipeWire device (pw-record), MP3 stream (ffmpeg, `QTcpServer`), default output, volume coupling, "playlist preview" |
 | `lms_kontrol/shortcuts.py` | registers the KDE command shortcuts for `media-volume` |
 | `lms_kontrol/ui/` | widgets |
 | `extras/media-volume` | the wheel script (bash + `busctl`) |
@@ -62,3 +63,34 @@ Actions whose `nextWindow` is `nowPlaying`, `parent`, `refresh` … are commands
   exists) and before the window is shown. To undock, delete that object at once (`sip.delete`, else it turns the
   next native window into a panel again) and `destroy()` the native window; the next `show()` makes a normal one.
   KWin rules and scripts do not see layer-shell windows (no opacity, not in `workspace.windowList()`).
+
+## The player as a loudspeaker
+
+How it works: `pw-record` with `media.class=Audio/Sink` *is* the output device (no module, so it vanishes with the
+process; helpers run under `setpriv --pdeathsig` and die with lms-kontrol even after a crash). A 20 ms clock sends
+what was captured, or silence (a device nobody plays to is suspended and delivers nothing), to one ffmpeg per HTTP
+client. LMS first probes the URL, then the player fetches it itself. `pw-dump --monitor` reports the device's
+volume and the default output; `pw-cli set-param … Props` and `pw-metadata` change them.
+
+Pitfalls met while writing it:
+
+- Measured with a Squeezebox Touch (LMS 9.1): MP3 starts after 0.9 s and lags 0.7–0.9 s; WAV/PCM lags 5.8 s; FLAC
+  never starts (LMS's probe of a live FLAC stream hangs). A header `icy-br: 32` lowers the start threshold (LMS
+  waits for bitrate × `bufferSecs`) without changing a server setting.
+- ffmpeg buffers its input for about 1.6 s unless started with `-fflags nobuffer -probesize 32 -analyzeduration 0`.
+- WirePlumber stores the volume of every stream under `media.role` (pw-record's default role `Music` is shared with
+  other programs) in `~/.local/state/wireplumber/stream-properties`. `state.restore-props=false` stores nothing,
+  but the device then starts without channel volumes (shown as 0 %), and `wpctl set-volume` does nothing until
+  `pw-cli set-param <id> Props '{ channelVolumes: [...] }'` has set them.
+- A new device resets its channel volumes once its format is settled; a report of 100 % right after start is not
+  the user's slider. The slider is only coupled to the player after PipeWire reported the value lms-kontrol set,
+  and again after every value lms-kontrol sets (older reports are still on their way).
+- The device's volume is always applied to the sound (`channelmix.disable`, `monitor.channel-volumes` do not
+  help), so with the slider coupled to the player the gain is divided out again (float samples, nothing lost).
+- `pw-dump --monitor` sends the full metadata once, later only the changed keys; metadata objects carry
+  `"info": null` like removed objects.
+- Setting `default.configured.audio.sink` pushes the device into WirePlumber's list of earlier choices
+  (`default-nodes`); one entry per player stays there. The previous value is put back with `pw-metadata`, even
+  for a device that is away (a Bluetooth headset), so WirePlumber's own choice works as before.
+- A `module-null-sink` with a monitor was tried first: it stays behind after a crash, and its monitor delivered
+  garbage while idle.

@@ -14,6 +14,8 @@ Schlanke Fernbedienung für den **[Lyrion Music Server](https://lyrion.org/)** (
   Medientasten), Plasma-Lautstärkeanzeige, Kommandozeile, nur eine Instanz.
 - **Lautstärke per Mausrad** (optional): Das Rad regelt den LMS, solange lms-kontrol der aktive Player ist,
   sonst die Systemlautstärke.
+- **Der Player als Lautsprecher des Rechners:** Ein Knopf schickt den Ton des Rechners (Browser, Videos, alles)
+  an den gewählten Player, mit etwa einer Sekunde Verzögerung.
 - Der Player wird einmal gewählt und gespeichert. Server im selben Subnetz werden automatisch gefunden.
 
 ## Voraussetzungen
@@ -21,6 +23,9 @@ Schlanke Fernbedienung für den **[Lyrion Music Server](https://lyrion.org/)** (
 - KDE Plasma 6 (entwickelt unter Kubuntu mit Plasma 6.6, Qt 6.10, Python 3.14).
 - Python ab 3.10 und PyQt6 **aus der Distribution** (Debian/Ubuntu: `sudo apt install python3-pyqt6`).
 - LMS ab Version 8, CLI-Port 9090 erreichbar (sonst werden Änderungen von außen nur alle 15 s sichtbar).
+- Nur für den Player als Lautsprecher: PipeWire mit seinen Kommandozeilenwerkzeugen (Debian/Ubuntu:
+  `pipewire-bin`) und ffmpeg mit MP3-Kodierer (`sudo apt install ffmpeg`). Fehlt etwas, ist der Knopf grau und
+  sagt, was fehlt.
 
 ## Installation
 
@@ -62,11 +67,36 @@ Hauptfenster (Zahnrad-Knopf oder Menü des Symbols; × oben rechts oder <kbd>Esc
 | Eigene Reiter und Startseite | Rechtsklick auf einen Ordner oder eine App (z. B. *My Stations*): *Als eigenen Reiter öffnen* oder *Auf der Startseite anzeigen*. Reiter lassen sich verschieben, umbenennen und entfernen (Rechtsklick auf den Reiter); gespeichert in `~/.config/lms-kontrol/layout.json` |
 | Läuft | oben die Warteschlange (mit Covern, Zufall aus/Titel/Alben, Wiederholen aus/Titel/alle; Doppelklick springt, Rechtsklick entfernt); Sleep-Timer neben Zufall und Wiederholen; darunter links Cover und Titelangaben, rechts der Lautstärke-Drehregler mit dem Wert in Digitalziffern (ziehen, klicken oder scrollen; leiser / lautlos / lauter – der Lautlos-Knopf ist grau, solange der Ton an ist, und gedrückt, solange stumm ist, und das Lautstärke-Symbol in der Steuerleiste zeigt es); Sprunglinie mit gespielter und restlicher Zeit |
 | Verlinkte Player (Einstellungen) | angehakte Player spielen synchron mit dem gewählten (LMS-Sync); gilt mit *Speichern* |
+| Lautsprecher-Knopf (links neben dem Zahnrad) | Ton dieses Rechners auf dem Player an/aus, siehe unten; dasselbe im Menü des Systemabschnitts |
 | Pin-Knopf (rechts neben der Playerauswahl) | immer im Vordergrund (KWin); angedockt ist das Fenster das ohnehin |
 | Fenster | <kbd>Leertaste</kbd> Abspielen/Pause, <kbd>Esc</kbd> zurück/verbergen, <kbd>Strg</kbd>+<kbd>Q</kbd> beenden |
 
-Kommandozeile: `lms-kontrol toggle|play|pause|stop|next|prev|status|show`, `lms-kontrol vol +3|-3|40`.
-Läuft das Programm nicht, gehen die Befehle direkt an den Server.
+Kommandozeile: `lms-kontrol toggle|play|pause|stop|next|prev|status|show`, `lms-kontrol vol +3|-3|40`,
+`lms-kontrol speaker on|off|toggle|status`. Läuft das Programm nicht, gehen die Befehle direkt an den Server
+(`speaker` braucht das laufende Programm).
+
+## Der Player als Lautsprecher
+
+Der Lautsprecher-Knopf macht den gewählten Player (und die mit ihm verlinkten) zum Lautsprecher dieses Rechners:
+
+- **An:** Es erscheint das Ausgabegerät „LMS: *Player*“ und wird zur Standardausgabe; der Player spielt, was der
+  Rechner abspielt. Seine Warteschlange bleibt erhalten (LMS merkt sie sich, wie bei einer Durchsage).
+- **Lautstärke:** Der Regler des Geräts (Lautstärke-Applet, Lautstärketasten, Mausrad) *ist* die Lautstärke des
+  Players, in beide Richtungen. Er startet mit der Lautstärke, die der Player gerade hat.
+- **Aus:** wieder die vorherige Ausgabe; der Player bekommt seine Warteschlange zurück und geht wieder aus, wenn
+  er vorher aus war. Es bleibt kein Gerät, kein Prozess und kein offener Port.
+- Wählt man im Lautstärke-Applet eine andere Ausgabe, ist die Funktion ebenfalls aus.
+- **Jemand am Player** wählt etwas anderes, hält an oder schaltet ihn aus: lms-kontrol pausiert die Player auf
+  dem Rechner, schaltet zurück auf die vorherige Ausgabe und meldet es; am Player wird nichts zurückgedreht.
+  Ein Klick auf den Knopf holt ihn wieder.
+- Ruhezustand des Rechners und Beenden von lms-kontrol schalten aus.
+
+Der Player holt den Ton beim Rechner ab, wie einen Radiosender: Er muss den Rechner über das Netz erreichen
+(TCP-Port 9300, belegt → der nächste freie; änderbar mit `speaker_port` in der ini). Eine Firewall auf dem
+Rechner muss diesen Port für Server und Player öffnen. Die Adresse enthält ein zufälliges Kennwort je Einschalten.
+
+**Verzögerung:** etwa 0,7–1 s (gemessen mit einer Squeezebox Touch). Musik und Radio stört das nicht;
+Systemklänge kommen spät, Videos sind nicht lippensynchron.
 
 ## Mausrad und Tasten
 
@@ -109,6 +139,8 @@ secret-tool store --label="lms-kontrol" service lms-kontrol host <server> user <
 - Favoriten-Ordner werden angezeigt, aber nicht geöffnet (nur oberste Ebene).
 - Kein Spulen innerhalb eines Titels.
 - Mausrad über dem Symbol im Systemabschnitt: Qt meldet dort keine Radbewegungen.
+- Player als Lautsprecher: nur PipeWire (kein reines PulseAudio). WirePlumber merkt sich zuletzt gewählte
+  Ausgaben; dort bleibt je Player ein Eintrag `lms_kontrol.<MAC>` stehen (ohne Wirkung, solange das Gerät fehlt).
 
 ## Lizenz
 

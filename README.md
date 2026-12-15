@@ -14,6 +14,8 @@ on the **KDE Plasma** desktop, in the spirit of Squeezer on Android.
   bubble, command line, single instance.
 - **Mouse wheel volume** (optional): a wheel or two keys change the LMS volume while lms-kontrol is the active
   media player, and the system volume otherwise.
+- **The player as this computer's loudspeaker**: one button sends the computer's sound (browser, videos,
+  everything) to the chosen player, about one second late.
 - Choose the player once; it is remembered. Servers in the same subnet are found automatically.
 
 ## Requirements
@@ -23,6 +25,8 @@ on the **KDE Plasma** desktop, in the spirit of Squeezer on Android.
 - Python 3.10 or newer and PyQt6 **from your distribution** (Debian/Ubuntu: `sudo apt install python3-pyqt6`).
 - LMS 8 or newer with the CLI port (9090) reachable. JSON-RPC alone works too, but then changes made
   elsewhere show up only every 15 seconds.
+- Only for the player as a loudspeaker: PipeWire with its command line tools (Debian/Ubuntu: `pipewire-bin`) and
+  ffmpeg with an MP3 encoder (`sudo apt install ffmpeg`). If something is missing, the button is grey and says what.
 
 ## Install
 
@@ -64,6 +68,7 @@ They also set the behaviour:
 | Own tabs and start page | right click on a folder or app (e.g. *My Stations*): *Open as own tab* or *Show on start page*. Tabs can be dragged, renamed and removed (right click on the tab); saved in `~/.config/lms-kontrol/layout.json` |
 | Now playing tab | queue on top (with covers, shuffle off/songs/albums, repeat off/song/queue; double-click jumps, right click removes); sleep timer next to shuffle and repeat; below it cover and track details on the left, the volume knob with the value in digital figures on the right (drag, click or scroll; quieter / mute / louder – the mute button is grey while the sound is on and pressed while muted, and the volume symbol in the control bar shows it); seek bar with elapsed and remaining time |
 | Linked players (settings) | check the players that play in sync with the chosen one (LMS sync); applied on *Save* |
+| Speaker button (left of the gear) | this computer's sound on the player on/off, see below; the same in the tray menu |
 | Pin button (right of the player choice) | always on top (KWin); a docked window is always on top anyway |
 | Window | <kbd>Space</kbd> play/pause, <kbd>Esc</kbd> back/hide, <kbd>Ctrl</kbd>+<kbd>Q</kbd> quit |
 
@@ -73,10 +78,34 @@ They also set the behaviour:
 lms-kontrol [toggle|play|pause|stop|next|prev|status|show]
 lms-kontrol vol +3 | vol -3 | vol 40
 lms-kontrol volume-key up|down        # exit code 1 = not handled (lms-kontrol is not the active player)
+lms-kontrol speaker on|off|toggle|status   # needs the running program
 lms-kontrol --setup | --hidden | --lang de|en | --version
 ```
 
 Commands go to the running program. If it does not run, they are sent to the server directly.
+
+## The player as a loudspeaker
+
+The speaker button makes the chosen player (and the players linked to it) the loudspeaker of this computer:
+
+- **On:** an output device "LMS: *player*" appears and becomes the default output; the player plays what the
+  computer plays. Its queue is kept (LMS remembers it, as for an announcement).
+- **Volume:** the device's slider (volume applet, volume keys, a wheel) *is* the player's volume, both ways. It
+  starts at the volume the player has.
+- **Off:** the previous output again; the player gets its queue back and is switched off again if it was off.
+  No device, no process and no open port remain.
+- Choosing another output in the volume applet switches it off as well.
+- **Someone at the player** chooses something else, pauses or switches it off: lms-kontrol pauses the media
+  players on the computer, goes back to the previous output and says so; nothing is undone at the player. A click
+  on the button takes it over again.
+- Suspending the computer and quitting lms-kontrol switch it off.
+
+The player fetches the sound from the computer like a radio station, so it must reach the computer over the
+network (TCP port 9300, or the next free one; `speaker_port` in the ini). A firewall on the computer must open
+this port for the server and the player. The address contains a random token for every switch-on.
+
+**Delay:** about 0.7–1 s (measured with a Squeezebox Touch). Fine for music and radio; system sounds come late
+and videos are not lip-synchronous.
 
 ## Mouse wheel and keys
 
@@ -122,6 +151,8 @@ secret-tool store --label="lms-kontrol" service lms-kontrol host <server> user <
 - Favorites folders are shown but not opened (top level only); use the web interface for them.
 - Seeking within a track is not offered.
 - Scrolling over the tray icon does nothing: Qt's tray icon does not report wheel events.
+- The player as a loudspeaker needs PipeWire (not plain PulseAudio). WirePlumber remembers the outputs chosen
+  last; one entry `lms_kontrol.<MAC>` per player stays there (without effect while the device does not exist).
 
 ## Development
 
