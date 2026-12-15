@@ -158,7 +158,8 @@ class SetupPage(QWidget):
         scroll = QScrollArea(widgetResizable=True, frameShape=QFrame.Shape.NoFrame)
         scroll.setWidget(content)
         layout = QVBoxLayout(self)
-        layout.setContentsMargins(0, 10, 0, 0)
+        # over the main window the page covers its whole content, so it brings its own margins
+        layout.setContentsMargins(*((14, 10, 8, 8) if closable else (0, 10, 0, 0)))
         layout.addLayout(title_row)
         layout.addWidget(scroll, 1)
         layout.addWidget(self.buttons)
