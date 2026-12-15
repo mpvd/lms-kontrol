@@ -17,7 +17,6 @@ from PyQt6.QtWidgets import QSizePolicy, QWidget
 START = 225.0          # degrees (maths orientation) of value 0: bottom left
 SWEEP = 270.0          # clockwise to value 100: bottom right
 DOTS = 41
-DIGITS = 3             # places on the display; unlit places show a faint "8" as on a real LCD
 
 # segments a–g of a seven-segment digit, lit for each figure
 SEGMENTS = {"0": "abcdef", "1": "bc", "2": "abged", "3": "abgcd", "4": "fgbc", "5": "afgcd", "6": "afgedc",
@@ -184,29 +183,25 @@ class VolumeDial(QWidget):
         painter.setPen(QPen(lit, max(3.0, side / 34), Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap))
         painter.drawLine(centre + direction * knob * 0.74, centre + direction * knob * 0.9)
 
-        self._paint_digits(painter, centre, knob, lit, dim)
+        self._paint_digits(painter, centre, knob, lit)
         painter.end()
 
-    def _paint_digits(self, painter: QPainter, centre: QPointF, knob: float, lit: QColor, dim: QColor) -> None:
+    def _paint_digits(self, painter: QPainter, centre: QPointF, knob: float, lit: QColor) -> None:
+        """The value in seven-segment figures, only the figures it has, centred on the knob."""
         width = knob * 0.3
         height = width * 1.8
         spacing = width * 0.22
-        total = DIGITS * width + (DIGITS - 1) * spacing
-        text = str(self._value).rjust(DIGITS)[-DIGITS:]
-        ghost = QColor(dim)
-        ghost.setAlphaF(0.12)
+        text = str(self._value)
+        total = len(text) * width + (len(text) - 1) * spacing
         painter.save()
         painter.translate(centre.x() - total / 2, centre.y() - height / 2)
         painter.shear(-0.08, 0)               # the slight slant of a digital display
-        painter.translate(height * 0.04, 0)
+        painter.translate(height * 0.04, 0)   # … which would push the figures left of the centre
         painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(lit)
         for place, figure in enumerate(text):
             painter.save()
             painter.translate(place * (width + spacing), 0)
-            painter.setBrush(ghost)
-            painter.drawPath(segment_path(width, height, SEGMENTS["8"]))
-            if figure in SEGMENTS:
-                painter.setBrush(lit)
-                painter.drawPath(segment_path(width, height, SEGMENTS[figure]))
+            painter.drawPath(segment_path(width, height, SEGMENTS[figure]))
             painter.restore()
         painter.restore()

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Volume knob: only the figures of the value, centred, without the faint "8" placeholders.
+
 - Settings: linked players – check the players that play in sync with the chosen one (LMS sync), applied on
   Save. The player lists shrink down to two rows before the page scrolls.
 - Fix: the settings could not be saved while the chosen player was not connected (or the server unreachable);
