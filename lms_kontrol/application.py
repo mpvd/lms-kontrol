@@ -44,6 +44,7 @@ class Application:
         self.window = None
         self.tray = None
         self._hiding = False
+        self._pending_sync: list[tuple[str, list]] = []
         self.activity = None
         self.mpris = None
         self._track_no = 0
@@ -74,6 +75,7 @@ class Application:
         self._setup_tray()
         self.apply_show_in()
         self.connect_server()
+        self.send_sync()                     # links chosen in the dialog of the first start
 
         hidden = self.config.start_hidden or self.args.hidden or getattr(self.args, "autostart", False)
         self.apply_dock()
@@ -102,14 +104,30 @@ class Application:
         """The settings: a page in the main window, or a dialog of their own at the first start (no window yet)."""
         if self.window is not None and not first:
             self.show_window()
-            self.window.show_settings(lambda cfg: cfg is not None and self.apply_settings(cfg))
+            self.window.show_settings(self._settings_done)
             return True
         from .ui.setup import SetupDialog
         dialog = SetupDialog(self.config, self.window)
         if not dialog.exec():
             return False
         self.apply_settings(dialog.result_config, first)
+        self._pending_sync = dialog.page.sync_commands
+        if not first:
+            self.send_sync()
         return True
+
+    def _settings_done(self, cfg) -> None:
+        if cfg is None or not self.window:
+            return
+        self.apply_settings(cfg)
+        self._pending_sync = self.window.last_sync_commands
+        self.send_sync()
+
+    def send_sync(self) -> None:
+        """Link or unlink players (LMS sync) as chosen in the settings."""
+        commands, self._pending_sync = self._pending_sync, []
+        for player_id, command in commands:
+            self.rpc.request(player_id, command, lambda _result: self.player.refresh_players())
 
     def apply_settings(self, cfg: config_module.Config, first: bool = False) -> None:
         old = (self.config.host, self.config.port, self.config.user, self.config.player_id)

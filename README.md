@@ -63,6 +63,7 @@ They also set the behaviour:
 | My Music tab | your library directly: artists, albums, genres, folders, playlists … |
 | Own tabs and start page | right click on a folder or app (e.g. *My Stations*): *Open as own tab* or *Show on start page*. Tabs can be dragged, renamed and removed (right click on the tab); saved in `~/.config/lms-kontrol/layout.json` |
 | Now playing tab | queue on top (with covers, shuffle off/songs/albums, repeat off/song/queue; double-click jumps, right click removes); sleep timer next to shuffle and repeat; below it cover and track details on the left, the volume knob with the value in digital figures on the right (drag, click or scroll; quieter / mute / louder – the mute button is grey while the sound is on and pressed while muted, and the volume symbol in the control bar shows it); seek bar with elapsed and remaining time |
+| Linked players (settings) | check the players that play in sync with the chosen one (LMS sync); applied on *Save* |
 | Pin button (right of the player choice) | always on top (KWin); a docked window is always on top anyway |
 | Window | <kbd>Space</kbd> play/pause, <kbd>Esc</kbd> back/hide, <kbd>Ctrl</kbd>+<kbd>Q</kbd> quit |
 

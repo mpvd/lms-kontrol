@@ -112,5 +112,9 @@
  "Always on top": "Siempre encima",
  "Docked: always on top": "Acoplada: siempre encima",
  "Close": "Cerrar",
- "Save": "Guardar"
+ "Save": "Guardar",
+ "Linked players": "Reproductores vinculados",
+ "Checked players play in sync with the chosen player:": "Los reproductores marcados suenan sincronizados con el elegido:",
+ "No other player is connected.": "No hay otro reproductor conectado.",
+ "{name}  (not connected)": "{name}  (no conectado)"
 }

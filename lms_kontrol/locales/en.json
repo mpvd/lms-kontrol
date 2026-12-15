@@ -112,5 +112,9 @@
  "Always on top": "Always on top",
  "Docked: always on top": "Docked: always on top",
  "Close": "Close",
- "Save": "Save"
+ "Save": "Save",
+ "Linked players": "Linked players",
+ "Checked players play in sync with the chosen player:": "Checked players play in sync with the chosen player:",
+ "No other player is connected.": "No other player is connected.",
+ "{name}  (not connected)": "{name}  (not connected)"
 }

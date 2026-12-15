@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Settings: linked players – check the players that play in sync with the chosen one (LMS sync), applied on
+  Save. The player lists shrink down to two rows before the page scrolls.
+- Fix: the settings could not be saved while the chosen player was not connected (or the server unreachable);
+  the player chosen before now stays in the list, marked "not connected".
+
 - Docking under Wayland makes the window a panel (layer shell via LayerShellQt): maximised windows leave room
   for it, as for Plasma's own panels. The KWin script that only moves the window remains the fallback (X11).
 - Pin button right of the player choice: always on top.

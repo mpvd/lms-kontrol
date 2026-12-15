@@ -112,5 +112,9 @@
  "Always on top": "Immer im Vordergrund",
  "Docked: always on top": "Angedockt: immer im Vordergrund",
  "Close": "Schließen",
- "Save": "Speichern"
+ "Save": "Speichern",
+ "Linked players": "Verlinkte Player",
+ "Checked players play in sync with the chosen player:": "Angehakte Player spielen synchron mit dem gewählten Player:",
+ "No other player is connected.": "Kein anderer Player ist verbunden.",
+ "{name}  (not connected)": "{name}  (nicht verbunden)"
 }

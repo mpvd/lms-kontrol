@@ -112,5 +112,9 @@
  "Always on top": "Toujours au premier plan",
  "Docked: always on top": "Ancrée : toujours au premier plan",
  "Close": "Fermer",
- "Save": "Enregistrer"
+ "Save": "Enregistrer",
+ "Linked players": "Lecteurs liés",
+ "Checked players play in sync with the chosen player:": "Les lecteurs cochés jouent en synchronisation avec le lecteur choisi :",
+ "No other player is connected.": "Aucun autre lecteur n'est connecté.",
+ "{name}  (not connected)": "{name}  (non connecté)"
 }

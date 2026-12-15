@@ -143,6 +143,7 @@ class MainWindow(QMainWindow):
         page.setAutoFillBackground(True)
 
         def finished(ok: bool) -> None:
+            self.last_sync_commands = page.sync_commands if ok else []
             self.close_settings()
             on_done(page.result_config if ok else None)
         page.finished.connect(finished)

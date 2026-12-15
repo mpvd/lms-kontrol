@@ -112,5 +112,9 @@
  "Always on top": "Sempre in primo piano",
  "Docked: always on top": "Agganciata: sempre in primo piano",
  "Close": "Chiudi",
- "Save": "Salva"
+ "Save": "Salva",
+ "Linked players": "Lettori collegati",
+ "Checked players play in sync with the chosen player:": "I lettori selezionati suonano in sincronia con quello scelto:",
+ "No other player is connected.": "Nessun altro lettore è collegato.",
+ "{name}  (not connected)": "{name}  (non collegato)"
 }

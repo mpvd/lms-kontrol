@@ -61,6 +61,7 @@ Hauptfenster (Zahnrad-Knopf oder Menü des Symbols; × oben rechts oder <kbd>Esc
 | Meine Musik | direkt deine Bibliothek: Interpreten, Alben, Genres, Ordner, Wiedergabelisten … |
 | Eigene Reiter und Startseite | Rechtsklick auf einen Ordner oder eine App (z. B. *My Stations*): *Als eigenen Reiter öffnen* oder *Auf der Startseite anzeigen*. Reiter lassen sich verschieben, umbenennen und entfernen (Rechtsklick auf den Reiter); gespeichert in `~/.config/lms-kontrol/layout.json` |
 | Läuft | oben die Warteschlange (mit Covern, Zufall aus/Titel/Alben, Wiederholen aus/Titel/alle; Doppelklick springt, Rechtsklick entfernt); Sleep-Timer neben Zufall und Wiederholen; darunter links Cover und Titelangaben, rechts der Lautstärke-Drehregler mit dem Wert in Digitalziffern (ziehen, klicken oder scrollen; leiser / lautlos / lauter – der Lautlos-Knopf ist grau, solange der Ton an ist, und gedrückt, solange stumm ist, und das Lautstärke-Symbol in der Steuerleiste zeigt es); Sprunglinie mit gespielter und restlicher Zeit |
+| Verlinkte Player (Einstellungen) | angehakte Player spielen synchron mit dem gewählten (LMS-Sync); gilt mit *Speichern* |
 | Pin-Knopf (rechts neben der Playerauswahl) | immer im Vordergrund (KWin); angedockt ist das Fenster das ohnehin |
 | Fenster | <kbd>Leertaste</kbd> Abspielen/Pause, <kbd>Esc</kbd> zurück/verbergen, <kbd>Strg</kbd>+<kbd>Q</kbd> beenden |
 

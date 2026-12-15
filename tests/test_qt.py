@@ -50,6 +50,37 @@ class WindowTest(unittest.TestCase):
             window.close()
 
 
+@unittest.skipIf(QApplication is None, "PyQt6 not installed")
+class SetupPageTest(unittest.TestCase):
+    def test_keeps_player_and_links(self):
+        import tempfile
+        from PyQt6.QtCore import Qt
+        with tempfile.TemporaryDirectory() as home:
+            os.environ["XDG_CONFIG_HOME"] = home
+            os.environ["XDG_STATE_HOME"] = home
+            app = QApplication.instance() or QApplication([])
+            from lms_kontrol import config
+            from lms_kontrol.ui.setup import SetupPage
+            page = SetupPage(config.Config(player_id="aa", player_name="Kitchen"))
+            # the server is not asked here: the configured player is listed anyway, so Save works
+            self.assertEqual(page.players.count(), 1)
+            self.assertIsNotNone(page.players.currentItem())
+            page._on_players({"players_loop": [{"playerid": "bb", "name": "Bath", "connected": 1},
+                                               {"playerid": "cc", "name": "TV", "connected": 1}]})
+            self.assertEqual(page.players.count(), 3)            # aa (not connected) stays
+            self.assertEqual(page._chosen_id(), "aa")
+            page._on_groups({"syncgroups_loop": [{"sync_members": "aa,bb"}]})
+            states = {page.linked.item(r).data(Qt.ItemDataRole.UserRole): page.linked.item(r).checkState()
+                      for r in range(page.linked.count())}
+            self.assertEqual(states, {"bb": Qt.CheckState.Checked, "cc": Qt.CheckState.Unchecked})
+            for row in range(page.linked.count()):              # unlink bb, link cc
+                item = page.linked.item(row)
+                item.setCheckState(Qt.CheckState.Unchecked if item.checkState() == Qt.CheckState.Checked
+                                   else Qt.CheckState.Checked)
+            self.assertEqual(page._linked_commands(), [("aa", ["sync", "cc"]), ("bb", ["sync", "-"])])
+            app.processEvents()
+
+
 class CliTest(unittest.TestCase):
     def test_unknown_command(self):
         from lms_kontrol.app import main

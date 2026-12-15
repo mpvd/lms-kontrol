@@ -23,6 +23,16 @@ from ..net import Discovery, Rpc
 ROLE = Qt.ItemDataRole.UserRole
 
 
+class CompactList(QListWidget):
+    """A list that asks for two rows only: in the scrolling settings page it shrinks to that before the page
+    scrolls, and grows with the space there is."""
+
+    def sizeHint(self):
+        hint = super().sizeHint()
+        hint.setHeight(self.minimumHeight())
+        return hint
+
+
 class SetupPage(QWidget):
     finished = pyqtSignal(bool)          # True: OK (result_config holds the new settings), False: cancelled
 
@@ -50,13 +60,26 @@ class SetupPage(QWidget):
         server_form.addRow(tr("User (only if the server has a password)"), self.user)
         server_form.addRow(self.hint)
 
-        self.players = QListWidget()
+        self.players = CompactList()
         self.load = QPushButton(icon("view-refresh"), tr("Load players"))
         player_box = QGroupBox(tr("Player"))
         player_layout = QVBoxLayout(player_box)
         player_layout.addWidget(QLabel(tr("Choose the player to control:")))
-        player_layout.addWidget(self.players)
+        player_layout.addWidget(self.players, 1)
         player_layout.addWidget(self.load, 0, Qt.AlignmentFlag.AlignRight)
+
+        # linked players: LMS "sync", the checked players play in step with the chosen one
+        self.linked = CompactList()
+        self.linked_hint = QLabel(wordWrap=True)
+        self.linked_hint.setEnabled(False)
+        linked_box = QGroupBox(tr("Linked players"))
+        linked_layout = QVBoxLayout(linked_box)
+        linked_layout.addWidget(QLabel(tr("Checked players play in sync with the chosen player:"), wordWrap=True))
+        linked_layout.addWidget(self.linked, 1)
+        linked_layout.addWidget(self.linked_hint)
+        self.sync_commands: list[tuple[str, list]] = []      # filled on Save: (player, command) for the server
+        self._found: list[dict] = []
+        self._groups: list[set[str]] = []
 
         self.show_in = QComboBox()
         self.show_in.addItem(icon("preferences-desktop-notification", "computer"), tr("Tray and task bar"), "both")
@@ -147,12 +170,14 @@ class SetupPage(QWidget):
             close = QToolButton(icon=icon("window-close", "dialog-close"), toolTip=tr("Close"), autoRaise=True)
             close.clicked.connect(lambda: self.finished.emit(False))
             title_row.addWidget(close)
-        self.players.setMinimumHeight(110)
+        for view in (self.players, self.linked):          # may shrink to two rows before the page scrolls
+            view.setMinimumHeight(2 * (max(view.fontMetrics().height(), 16) + 8) + 2 * view.frameWidth())
         content = QWidget()
         form = QVBoxLayout(content)
         form.setContentsMargins(0, 0, 4, 0)
         form.addWidget(server_box)
-        form.addWidget(player_box, 1)
+        form.addWidget(player_box, 2)
+        form.addWidget(linked_box, 1)
         form.addWidget(behaviour)
         form.addWidget(tabs_box)
         scroll = QScrollArea(widgetResizable=True, frameShape=QFrame.Shape.NoFrame)
@@ -177,7 +202,9 @@ class SetupPage(QWidget):
         self._discovery.finished.connect(self._on_discovery_done)
         self.players.itemDoubleClicked.connect(lambda _item: self._accept())
         self.players.itemSelectionChanged.connect(self._update_ok)
+        self.players.itemSelectionChanged.connect(self._fill_linked)
 
+        self._keep_configured_player()
         if cfg.host:
             self.servers.setEditText(cfg.host)
             self._load_players()
@@ -228,9 +255,24 @@ class SetupPage(QWidget):
         self._rpc.request("", ["players", 0, 100], self._on_players,
                           lambda error: self.hint.setText(tr("Cannot reach the server: {error}", error=error)))
 
+    def _keep_configured_player(self) -> None:
+        """The player chosen before stays in the list even when the server does not report it (switched off,
+        not connected, server unreachable), so the other settings can still be saved."""
+        cfg = self.result_config
+        if not cfg.player_id or any((self.players.item(row).data(ROLE) or {}).get("playerid") == cfg.player_id
+                                    for row in range(self.players.count())):
+            return
+        item = QListWidgetItem(icon("network-disconnect", "audio-speakers"),
+                               tr("{name}  (not connected)", name=cfg.player_name or cfg.player_id))
+        item.setData(ROLE, {"playerid": cfg.player_id, "name": cfg.player_name})
+        self.players.insertItem(0, item)
+        if self.players.currentRow() < 0:
+            self.players.setCurrentItem(item)
+
     def _on_players(self, result: dict) -> None:
         self.players.clear()
-        for player in result.get("players_loop") or []:
+        self._found = [player for player in result.get("players_loop") or [] if isinstance(player, dict)]
+        for player in self._found:
             item = QListWidgetItem(icon("speaker" if player.get("connected") else "network-disconnect",
                                                    "audio-speakers"),
                                    f"{player.get('name', '?')}  ({player.get('modelname') or player.get('model', '')})")
@@ -238,10 +280,56 @@ class SetupPage(QWidget):
             self.players.addItem(item)
             if player.get("playerid") == self.result_config.player_id:
                 self.players.setCurrentItem(item)
+        self._keep_configured_player()
         if self.players.currentRow() < 0 and self.players.count():
             self.players.setCurrentRow(0)
-        self.hint.setText("" if self.players.count() else tr("No players found."))
+        self.hint.setText("" if self._found else tr("No players found."))
         self._update_ok()
+        self._rpc.request("", ["syncgroups", "?"], self._on_groups)
+
+    # --- linked players (sync) -------------------------------------------------------------------------------------
+    def _on_groups(self, result: dict) -> None:
+        self._groups = [{member for member in str(group.get("sync_members") or "").split(",") if member}
+                        for group in result.get("syncgroups_loop") or [] if isinstance(group, dict)]
+        self._fill_linked()
+
+    def _chosen_id(self) -> str:
+        item = self.players.currentItem()
+        return (item.data(ROLE) or {}).get("playerid", "") if item else ""
+
+    def _partners(self, player_id: str) -> set[str]:
+        for group in self._groups:
+            if player_id in group:
+                return group - {player_id}
+        return set()
+
+    def _fill_linked(self) -> None:
+        self.linked.clear()
+        chosen = self._chosen_id()
+        partners = self._partners(chosen)
+        for player in self._found:
+            player_id = player.get("playerid", "")
+            if not player_id or player_id == chosen:
+                continue
+            item = QListWidgetItem(icon("speaker", "audio-speakers"), str(player.get("name") or player_id))
+            item.setData(ROLE, player_id)
+            item.setFlags(item.flags() | Qt.ItemFlag.ItemIsUserCheckable)
+            item.setCheckState(Qt.CheckState.Checked if player_id in partners else Qt.CheckState.Unchecked)
+            self.linked.addItem(item)
+        self.linked_hint.setText("" if self.linked.count() else tr("No other player is connected."))
+
+    def _linked_commands(self) -> list[tuple[str, list]]:
+        """Server commands that turn the current links into the checked ones."""
+        chosen = self._chosen_id()
+        if not chosen:
+            return []
+        before = self._partners(chosen)
+        wanted = {self.linked.item(row).data(ROLE) for row in range(self.linked.count())
+                  if self.linked.item(row).checkState() == Qt.CheckState.Checked}
+        shown = {self.linked.item(row).data(ROLE) for row in range(self.linked.count())}
+        commands = [(chosen, ["sync", player_id]) for player_id in sorted(wanted - before)]
+        commands += [(player_id, ["sync", "-"]) for player_id in sorted((before - wanted) & shown)]
+        return commands
 
     def _update_ok(self) -> None:
         self.buttons.button(QDialogButtonBox.StandardButton.Ok).setEnabled(self.players.currentItem() is not None)
@@ -283,6 +371,7 @@ class SetupPage(QWidget):
         cfg.volume_step = self.step.value()
         cfg.opacity = self.opacity.value()
         cfg.dock = self.dock.currentData()
+        self.sync_commands = self._linked_commands()
         language = self.language.currentData()
         if language != cfg.language:
             cfg.language = language
