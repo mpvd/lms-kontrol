@@ -169,7 +169,7 @@ class VolumeDial(QWidget):
         base = QColor(palette.window().color())
         painter.setBrush(base.lighter(125) if base.lightness() < 128 else base.darker(108))
         painter.drawEllipse(centre, ring, ring)
-        knob = ring * 0.86
+        knob = ring * 0.76               # leaves a lighter band between the dots and the dark middle
         painter.setBrush(base.darker(140) if base.lightness() < 128 else base.lighter(104))
         painter.drawEllipse(centre, knob, knob)
         if self.hasFocus():
@@ -177,18 +177,19 @@ class VolumeDial(QWidget):
             painter.setBrush(Qt.BrushStyle.NoBrush)
             painter.drawEllipse(centre, ring, ring)
 
-        # pointer: a short line near the knob's rim, so the digits in the middle stay free
+        # pointer: a short line in the lighter band between the ring of dots and the dark middle
         radians = math.radians(angle_for(self._value))
         direction = QPointF(math.cos(radians), -math.sin(radians))
-        painter.setPen(QPen(lit, max(3.0, side / 34), Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap))
-        painter.drawLine(centre + direction * knob * 0.74, centre + direction * knob * 0.9)
+        pen = max(3.0, side / 34)
+        painter.setPen(QPen(lit, pen, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap))
+        painter.drawLine(centre + direction * (knob + pen * 0.9), centre + direction * (ring - pen * 0.9))
 
         self._paint_digits(painter, centre, knob, lit)
         painter.end()
 
     def _paint_digits(self, painter: QPainter, centre: QPointF, knob: float, lit: QColor) -> None:
         """The value in seven-segment figures, only the figures it has, centred on the knob."""
-        width = knob * 0.3
+        width = knob * 0.33
         height = width * 1.8
         spacing = width * 0.22
         text = str(self._value)

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Volume knob: the pointer sits in the lighter band between the ring of dots and the dark middle.
+
 - Volume knob: only the figures of the value, centred, without the faint "8" placeholders.
 
 - Settings: linked players – check the players that play in sync with the chosen one (LMS sync), applied on
