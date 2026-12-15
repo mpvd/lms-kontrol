@@ -1,6 +1,7 @@
 # SPDX-FileCopyrightText: 2026 mpvd
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""A round volume knob: a ring of dots over 270°, lit up to the current value, and a knob with a pointer.
+"""A round volume knob: a ring of dots over 270°, lit up to the current value, and a knob with a pointer and the
+value in seven-segment digits.
 
 Drag (or click) to set the volume, scroll or use the arrow keys to change it step by step.
 """
@@ -10,12 +11,17 @@ from __future__ import annotations
 import math
 
 from PyQt6.QtCore import QPointF, QRectF, QSize, Qt, pyqtSignal
-from PyQt6.QtGui import QColor, QPainter, QPen
+from PyQt6.QtGui import QColor, QPainter, QPainterPath, QPen, QPolygonF
 from PyQt6.QtWidgets import QSizePolicy, QWidget
 
 START = 225.0          # degrees (maths orientation) of value 0: bottom left
 SWEEP = 270.0          # clockwise to value 100: bottom right
 DOTS = 41
+DIGITS = 3             # places on the display; unlit places show a faint "8" as on a real LCD
+
+# segments a–g of a seven-segment digit, lit for each figure
+SEGMENTS = {"0": "abcdef", "1": "bc", "2": "abged", "3": "abgcd", "4": "fgbc", "5": "afgcd", "6": "afgedc",
+            "7": "abc", "8": "abcdefg", "9": "abcfgd"}
 
 
 def angle_for(value: float) -> float:
@@ -29,6 +35,33 @@ def value_at(dx: float, dy: float) -> int:
     if travelled > SWEEP:                      # the gap at the bottom: snap to the nearer end
         return 0 if travelled > SWEEP + (360.0 - SWEEP) / 2 else 100
     return round(travelled / SWEEP * 100)
+
+
+def segment_path(width: float, height: float, segments: str) -> QPainterPath:
+    """The outline of the given segments (a–g) of one digit in a width × height box at the origin."""
+    t = width / 4.6                        # thickness of a segment
+    gap = t * 0.12
+    half = t / 2
+    path = QPainterPath()
+
+    def bar(x1: float, y1: float, x2: float, y2: float) -> None:
+        if y1 == y2:                       # horizontal, pointed at both ends
+            points = [(x1, y1), (x1 + half, y1 - half), (x2 - half, y1 - half), (x2, y1), (x2 - half, y1 + half),
+                      (x1 + half, y1 + half)]
+        else:                              # vertical
+            points = [(x1, y1), (x1 + half, y1 + half), (x1 + half, y2 - half), (x1, y2), (x1 - half, y2 - half),
+                      (x1 - half, y1 + half)]
+        path.addPolygon(QPolygonF([QPointF(x, y) for x, y in points]))
+        path.closeSubpath()
+
+    left, right, top, middle, bottom = half, width - half, half, height / 2, height - half
+    bars = {"a": (left + gap, top, right - gap, top), "b": (right, top + gap, right, middle - gap),
+            "c": (right, middle + gap, right, bottom - gap), "d": (left + gap, bottom, right - gap, bottom),
+            "e": (left, middle + gap, left, bottom - gap), "f": (left, top + gap, left, middle - gap),
+            "g": (left + gap, middle, right - gap, middle)}
+    for name in segments:
+        bar(*bars[name])
+    return path
 
 
 class VolumeDial(QWidget):
@@ -145,8 +178,35 @@ class VolumeDial(QWidget):
             painter.setBrush(Qt.BrushStyle.NoBrush)
             painter.drawEllipse(centre, ring, ring)
 
+        # pointer: a short line near the knob's rim, so the digits in the middle stay free
         radians = math.radians(angle_for(self._value))
         direction = QPointF(math.cos(radians), -math.sin(radians))
-        painter.setPen(QPen(lit, max(3.0, side / 30), Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap))
-        painter.drawLine(centre + direction * knob * 0.45, centre + direction * knob * 0.8)
+        painter.setPen(QPen(lit, max(3.0, side / 34), Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap))
+        painter.drawLine(centre + direction * knob * 0.74, centre + direction * knob * 0.9)
+
+        self._paint_digits(painter, centre, knob, lit, dim)
         painter.end()
+
+    def _paint_digits(self, painter: QPainter, centre: QPointF, knob: float, lit: QColor, dim: QColor) -> None:
+        width = knob * 0.3
+        height = width * 1.8
+        spacing = width * 0.22
+        total = DIGITS * width + (DIGITS - 1) * spacing
+        text = str(self._value).rjust(DIGITS)[-DIGITS:]
+        ghost = QColor(dim)
+        ghost.setAlphaF(0.12)
+        painter.save()
+        painter.translate(centre.x() - total / 2, centre.y() - height / 2)
+        painter.shear(-0.08, 0)               # the slight slant of a digital display
+        painter.translate(height * 0.04, 0)
+        painter.setPen(Qt.PenStyle.NoPen)
+        for place, figure in enumerate(text):
+            painter.save()
+            painter.translate(place * (width + spacing), 0)
+            painter.setBrush(ghost)
+            painter.drawPath(segment_path(width, height, SEGMENTS["8"]))
+            if figure in SEGMENTS:
+                painter.setBrush(lit)
+                painter.drawPath(segment_path(width, height, SEGMENTS[figure]))
+            painter.restore()
+        painter.restore()

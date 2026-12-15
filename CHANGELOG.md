@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+- Settings open as a page in the main window instead of a window of their own (only the first start still
+  uses a dialog).
+- Now playing: new arrangement – queue on top (styled like the other tabs: covers, two lines, bold title),
+  cover and track details bottom left, volume knob bottom right. The knob shows the volume in seven-segment
+  figures; the louder / quieter buttons are 50 % larger; mute is a button that stays pressed while muted, and
+  the volume symbol of the control bar follows level and mute.
+- Power button left of the player choice.
+- Settings: window opacity (KWin window rule) and docking at the left or right screen edge (full height; a
+  short KWin script, also used to apply a changed opacity at once).
+
 - Languages: English, German, Spanish, French, Italian (JSON files in `lms_kontrol/locales/`), choice in the
   settings dialog.
 - "Add to favorites" also on station folders such as RadioBrowser search results.

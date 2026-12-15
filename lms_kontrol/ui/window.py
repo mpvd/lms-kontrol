@@ -1,6 +1,6 @@
 # SPDX-FileCopyrightText: 2026 mpvd
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Main window: player choice on top, pages in the middle, control bar at the bottom."""
+"""Main window: player choice on top, pages in the middle, control bar at the bottom; or the settings page."""
 
 from __future__ import annotations
 
@@ -8,8 +8,8 @@ import time
 
 from PyQt6.QtCore import QEvent, QSettings, QSize, Qt
 from PyQt6.QtGui import QKeySequence, QShortcut
-from PyQt6.QtWidgets import (QComboBox, QFrame, QHBoxLayout, QInputDialog, QLabel, QMainWindow, QMenu, QTabWidget,
-                             QToolButton, QVBoxLayout, QWidget)
+from PyQt6.QtWidgets import (QComboBox, QFrame, QHBoxLayout, QInputDialog, QLabel, QMainWindow, QMenu,
+                             QStackedWidget, QTabWidget, QToolButton, QVBoxLayout, QWidget)
 
 from ..i18n import tr
 from .icons import icon
@@ -34,9 +34,9 @@ class MainWindow(QMainWindow):
         self.state.setEnabled(False)
         self.settings_button = QToolButton(icon=icon("configure"), toolTip=tr("Settings…"), autoRaise=True)
         header = QHBoxLayout()
+        header.addWidget(self.power)
         header.addWidget(QLabel(pixmap=icon("speaker", "audio-speakers").pixmap(22, 22)))
         header.addWidget(self.player_box)
-        header.addWidget(self.power)
         header.addStretch()
         header.addWidget(self.state)
         header.addWidget(self.settings_button)
@@ -61,12 +61,18 @@ class MainWindow(QMainWindow):
         self.bar = ControlBar(app)
         line = QFrame(frameShape=QFrame.Shape.HLine, frameShadow=QFrame.Shadow.Sunken)
 
-        central = QWidget()
-        layout = QVBoxLayout(central)
+        self.main_page = QWidget()
+        layout = QVBoxLayout(self.main_page)
+        layout.setContentsMargins(0, 0, 0, 0)
         layout.addLayout(header)
         layout.addWidget(self.tabs, 1)
         layout.addWidget(line)
         layout.addWidget(self.bar)
+        self.settings_page = None
+        self.stack = QStackedWidget()
+        self.stack.addWidget(self.main_page)
+        central = QWidget()
+        QVBoxLayout(central).addWidget(self.stack)
         self.setCentralWidget(central)
 
         self.player_box.activated.connect(self._on_player_chosen)
@@ -101,6 +107,28 @@ class MainWindow(QMainWindow):
                 if self.tabs.isTabVisible(index):
                     self.tabs.setCurrentIndex(index)
                     break
+
+    # --- settings page --------------------------------------------------------------------------------------------
+    def show_settings(self, on_done) -> None:
+        """Show the settings in place of the tabs. on_done(config or None) runs when the user leaves them."""
+        if self.settings_page is None:
+            from .setup import SetupPage
+            page = self.settings_page = SetupPage(self.app.config)
+
+            def finished(ok: bool) -> None:
+                self.close_settings()
+                on_done(page.result_config if ok else None)
+            page.finished.connect(finished)
+            self.stack.addWidget(page)
+        self.stack.setCurrentWidget(self.settings_page)
+
+    def close_settings(self) -> None:
+        page = self.settings_page
+        if page is not None:
+            self.settings_page = None
+            self.stack.setCurrentWidget(self.main_page)
+            self.stack.removeWidget(page)
+            page.deleteLater()
 
     # --- own tabs -------------------------------------------------------------------------------------------------
     def browsers(self) -> list[Browser]:
@@ -149,6 +177,9 @@ class MainWindow(QMainWindow):
             current.go_back()
 
     def escape(self) -> None:
+        if self.settings_page is not None:
+            self.settings_page.finished.emit(False)
+            return
         current = self.tabs.currentWidget()
         if isinstance(current, Browser) and len(current._stack) > 1:
             current.go_back()

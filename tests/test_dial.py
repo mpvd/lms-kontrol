@@ -6,7 +6,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from lms_kontrol.ui.dial import angle_for, value_at  # noqa: E402
+from lms_kontrol.ui.dial import SEGMENTS, angle_for, value_at  # noqa: E402
 
 
 class DialTest(unittest.TestCase):
@@ -22,6 +22,11 @@ class DialTest(unittest.TestCase):
         self.assertEqual(angle_for(0), 225)
         self.assertEqual(angle_for(100), -45)
         self.assertEqual(angle_for(150), -45)
+
+    def test_digits(self):
+        self.assertEqual(set(SEGMENTS), set("0123456789"))
+        self.assertEqual(SEGMENTS["8"], "abcdefg")
+        self.assertTrue(all(set(lit) <= set("abcdefg") for lit in SEGMENTS.values()))
 
 
 if __name__ == "__main__":

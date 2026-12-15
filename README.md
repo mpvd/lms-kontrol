@@ -35,8 +35,9 @@ cd lms-kontrol
 Everything goes into your home directory; no root rights are needed. To update, pull and run `./install.sh`
 again. `./uninstall.sh` removes it (`--purge` also removes the settings).
 
-On the first start a dialog asks for the server and the player. Later: the gear button, the tray menu, or
-`lms-kontrol --setup`. The same dialog sets the behaviour:
+On the first start a dialog asks for the server and the player. Later the settings open as a page in the
+main window (gear button or tray menu; <kbd>Esc</kbd> leaves them without saving), or with `lms-kontrol --setup`.
+They also set the behaviour:
 
 | Setting | Effect |
 |---|---|
@@ -48,6 +49,8 @@ On the first start a dialog asks for the server and the player. Later: the gear 
 | Show volume bubble and station name | Plasma's on-screen display |
 | Volume step | per wheel step or `vol +`/`vol -` |
 | Show in the desktop's media controls | MPRIS on or off: Plasma's media widget, lock screen and media keys |
+| Window opacity | 100 % is opaque; below that the window is transparent (the same KWin window rule as *Tray only*) |
+| Dock at the screen edge | *Left edge* or *Right edge*: the window takes the full height of the screen there (without the panels) and keeps its width; it goes back there each time it is shown. KDE Plasma only (a short KWin script) |
 | Tabs | switch the built-in tabs on or off; at least one stays |
 
 ## Usage
@@ -59,7 +62,7 @@ On the first start a dialog asks for the server and the player. Later: the gear 
 | Home tab | the server's home menu; click opens or plays; right click: play now, play next, add to queue, add to favorites (also for station folders, e.g. RadioBrowser results), more |
 | My Music tab | your library directly: artists, albums, genres, folders, playlists … |
 | Own tabs and start page | right click on a folder or app (e.g. *My Stations*): *Open as own tab* or *Show on start page*. Tabs can be dragged, renamed and removed (right click on the tab); saved in `~/.config/lms-kontrol/layout.json` |
-| Now playing tab | cover, volume knob (drag, click or scroll; quieter / mute / louder), queue with shuffle (off/songs/albums) and repeat (off/song/queue), seek bar with elapsed and remaining time; double-click in the queue jumps, right click removes |
+| Now playing tab | queue on top (with covers, shuffle off/songs/albums, repeat off/song/queue; double-click jumps, right click removes); below it cover and track details on the left, the volume knob with the value in digital figures on the right (drag, click or scroll; quieter / mute / louder – the mute button stays pressed while muted, and the volume symbol in the control bar shows it); seek bar with elapsed and remaining time |
 | Window | <kbd>Space</kbd> play/pause, <kbd>Esc</kbd> back/hide, <kbd>Ctrl</kbd>+<kbd>Q</kbd> quit |
 
 ### Command line

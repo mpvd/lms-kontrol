@@ -1,15 +1,18 @@
 # SPDX-FileCopyrightText: 2026 mpvd
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Setup: find the server, choose the player, a few options. Everything is stored, so it is asked only once."""
+"""Setup: find the server, choose the player, a few options. Everything is stored, so it is asked only once.
+
+SetupPage is shown inside the main window; SetupDialog wraps it for the very first start, before there is a window.
+"""
 
 from __future__ import annotations
 
 import copy
 
-from PyQt6.QtCore import Qt
-from PyQt6.QtWidgets import (QCheckBox, QComboBox, QDialog, QDialogButtonBox, QFormLayout, QGroupBox, QHBoxLayout,
-                             QLabel, QLineEdit, QListWidget, QListWidgetItem, QMessageBox, QPushButton, QSpinBox,
-                             QVBoxLayout)
+from PyQt6.QtCore import Qt, pyqtSignal
+from PyQt6.QtWidgets import (QCheckBox, QComboBox, QDialog, QDialogButtonBox, QFormLayout, QFrame, QGroupBox,
+                             QHBoxLayout, QLabel, QLineEdit, QListWidget, QListWidgetItem, QMessageBox, QPushButton,
+                             QScrollArea, QSpinBox, QVBoxLayout, QWidget)
 
 from .. import config as config_module
 from .. import i18n, session
@@ -20,11 +23,11 @@ from ..net import Discovery, Rpc
 ROLE = Qt.ItemDataRole.UserRole
 
 
-class SetupDialog(QDialog):
+class SetupPage(QWidget):
+    finished = pyqtSignal(bool)          # True: OK (result_config holds the new settings), False: cancelled
+
     def __init__(self, cfg: config_module.Config, parent=None):
         super().__init__(parent)
-        self.setWindowTitle(tr("lms-kontrol – Settings"))
-        self.setWindowIcon(icon("lms-kontrol", "audio-x-generic"))
         self.result_config = copy.copy(cfg)
         self._rpc = Rpc(self)
         self._discovery = Discovery(self)
@@ -80,7 +83,19 @@ class SetupDialog(QDialog):
         for code, name in i18n.available().items():
             self.language.addItem(name, code)
         self.language.setCurrentIndex(max(0, self.language.findData(cfg.language)))
-        self.mpris = QCheckBox(tr("Show in the desktop's media controls (media widget, lock screen, media keys)"),
+        self.opacity = QSpinBox(minimum=20, maximum=100, singleStep=5, value=cfg.opacity, suffix=" %",
+                                toolTip=tr("100 % is not transparent. Needs KDE Plasma (KWin window rule)."))
+        self.dock = QComboBox(toolTip=tr("The window takes the full height of the screen at that edge."))
+        for name, label, picture in (("off", tr("Off"), "window"), ("left", tr("Left edge"), "go-first"),
+                                     ("right", tr("Right edge"), "go-last")):
+            self.dock.addItem(icon(picture), label, name)
+        self.dock.setCurrentIndex(max(0, self.dock.findData(cfg.dock)))
+        if not session.taskbar_rule_available():
+            self.opacity.setEnabled(False)
+        if not session.docking_available():
+            self.dock.setEnabled(False)
+            self.dock.setToolTip(tr("Needs KDE Plasma (KWin)"))
+        self.mpris = QCheckBox(tr("Show in the desktop's media controls (MPRIS)"),
                                checked=cfg.mpris,
                                toolTip=tr("Uses MPRIS. Switched off, the media keys and Plasma's media widget "
                                           "no longer control lms-kontrol."))
@@ -103,20 +118,34 @@ class SetupDialog(QDialog):
         options.addRow(self.pin)
         options.addRow(self.osd)
         options.addRow(self.mpris)
+        options.addRow(tr("Window opacity"), self.opacity)
+        options.addRow(tr("Dock at the screen edge"), self.dock)
         options.addRow(tr("Volume step"), self.step)
         options.addRow(tr("Language"), self.language)
 
         self.buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel)
+        title = QLabel(tr("Settings"))
+        font = title.font()
+        font.setBold(True)
+        title.setFont(font)
+        self.players.setMinimumHeight(110)
+        content = QWidget()
+        form = QVBoxLayout(content)
+        form.setContentsMargins(0, 0, 4, 0)
+        form.addWidget(server_box)
+        form.addWidget(player_box, 1)
+        form.addWidget(behaviour)
+        form.addWidget(tabs_box)
+        scroll = QScrollArea(widgetResizable=True, frameShape=QFrame.Shape.NoFrame)
+        scroll.setWidget(content)
         layout = QVBoxLayout(self)
-        layout.addWidget(server_box)
-        layout.addWidget(player_box, 1)
-        layout.addWidget(behaviour)
-        layout.addWidget(tabs_box)
+        layout.setContentsMargins(0, 10, 0, 0)
+        layout.addWidget(title)
+        layout.addWidget(scroll, 1)
         layout.addWidget(self.buttons)
-        self.resize(600, 820)
 
         self.buttons.accepted.connect(self._accept)
-        self.buttons.rejected.connect(self.reject)
+        self.buttons.rejected.connect(lambda: self.finished.emit(False))
         self.search.clicked.connect(self._discover)
         self.load.clicked.connect(self._load_players)
         self.servers.activated.connect(self._on_server_chosen)
@@ -232,8 +261,28 @@ class SetupDialog(QDialog):
         cfg.osd = self.osd.isChecked()
         cfg.mpris = self.mpris.isChecked()
         cfg.volume_step = self.step.value()
+        cfg.opacity = self.opacity.value()
+        cfg.dock = self.dock.currentData()
         language = self.language.currentData()
         if language != cfg.language:
             cfg.language = language
             QMessageBox.information(self, tr("Language"), tr("The new language is used after restarting lms-kontrol."))
-        self.accept()
+        self.finished.emit(True)
+
+
+class SetupDialog(QDialog):
+    """The settings page in a window of its own: only for the first start, when there is no main window yet."""
+
+    def __init__(self, cfg: config_module.Config, parent=None):
+        super().__init__(parent)
+        self.setWindowTitle(tr("lms-kontrol – Settings"))
+        self.setWindowIcon(icon("lms-kontrol", "audio-x-generic"))
+        self.page = SetupPage(cfg, self)
+        layout = QVBoxLayout(self)
+        layout.addWidget(self.page)
+        self.resize(600, 820)
+        self.page.finished.connect(lambda ok: self.accept() if ok else self.reject())
+
+    @property
+    def result_config(self) -> config_module.Config:
+        return self.page.result_config

@@ -49,6 +49,7 @@ class Application:
         self._track_no = 0
         self._track_key = None
         self._hide_timer = QTimer(self.qt, singleShot=True, interval=300, timeout=self._finish_hide)
+        self._dock_timer = QTimer(self.qt, singleShot=True, interval=250, timeout=self._dock)
 
     # --- start ------------------------------------------------------------------------------------------------------
     def run(self) -> int:
@@ -77,6 +78,7 @@ class Application:
         hidden = self.config.start_hidden or self.args.hidden or getattr(self.args, "autostart", False)
         if not (self.tray_enabled() and hidden):
             self.window.show()
+            self.dock_later()
         # let Ctrl+C in a terminal end the program cleanly
         signal.signal(signal.SIGINT, lambda *_: self.quit())
         signal.signal(signal.SIGTERM, lambda *_: self.quit())
@@ -96,12 +98,22 @@ class Application:
             self.window.reset_browsers()
 
     def open_setup(self, first: bool = False) -> bool:
+        """The settings: a page in the main window, or a dialog of their own at the first start (no window yet)."""
+        if self.window is not None and not first:
+            self.show_window()
+            self.window.show_settings(lambda cfg: cfg is not None and self.apply_settings(cfg))
+            return True
         from .ui.setup import SetupDialog
         dialog = SetupDialog(self.config, self.window)
         if not dialog.exec():
             return False
+        self.apply_settings(dialog.result_config, first)
+        return True
+
+    def apply_settings(self, cfg: config_module.Config, first: bool = False) -> None:
         old = (self.config.host, self.config.port, self.config.user, self.config.player_id)
-        self.config = dialog.result_config
+        old_window = (self.config.dock, self.config.opacity)
+        self.config = cfg
         config_module.save(self.config)
         if not first:
             if old != (self.config.host, self.config.port, self.config.user, self.config.player_id):
@@ -113,18 +125,33 @@ class Application:
                 self.mpris.set_enabled(self.config.mpris)
                 self.mpris.update()
         self.apply_show_in()
-        return True
+        if (self.config.dock, self.config.opacity) != old_window:
+            self.dock_later(force=True)
 
     def apply_show_in(self) -> None:
-        """Tray only: a KWin rule keeps the window out of the task bar, and a pinned launcher goes too."""
+        """Tray only and opacity: a KWin rule keeps the window out of the task bar and makes it transparent; with
+        tray only a pinned launcher goes too."""
         from . import session
         tray_only = self.config.show_in == "tray" and self.tray_enabled()
         try:
-            session.set_hidden_from_taskbar(tray_only)
+            session.set_window_rule(tray_only, self.config.opacity)
             if tray_only and session.pinning_available() and session.pinned():
                 session.set_pinned(False)
         except Exception:                                  # noqa: BLE001 - the desktop is optional, never fatal
             log.exception("Could not apply the task bar setting")
+
+    def dock_later(self, force: bool = False) -> None:
+        """Put the window at the chosen screen edge, once KWin has mapped it. force: also when not docked, to
+        apply a changed opacity to the open window."""
+        if force or self.config.dock in ("left", "right"):
+            self._dock_timer.start()
+
+    def _dock(self) -> None:
+        from . import session
+        if self.window and self.window.isVisible() and session.docking_available():
+            name = session.arrange_window(self.config.dock, self.config.opacity)
+            if name:
+                QTimer.singleShot(3000, lambda: session.unload_script(name))
 
     def choose_player(self, player_id: str, name: str) -> None:
         self.config.player_id = player_id
@@ -166,6 +193,7 @@ class Application:
         window.show()
         window.raise_()
         window.activateWindow()
+        self.dock_later()
 
     def hide_to_tray(self) -> None:
         """Minimise first, then hide: KWin then plays its minimise animation instead of the close effect."""

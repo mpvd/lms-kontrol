@@ -8,6 +8,7 @@ task bar are never overwritten with an old value.
 
 from __future__ import annotations
 
+import itertools
 import logging
 import os
 import shutil
@@ -128,13 +129,15 @@ def set_pinned(pin: bool) -> bool:
     return _evaluate("pin" if pin else "unpin") is not None
 
 
-# --- hidden from the task bar (KWin window rule) ---------------------------------------------------------------------
-# Wayland gives a program no way to leave the task bar itself, so "tray only" is a KWin window rule for our app id.
-# It is visible and removable in System Settings → Window Management → Window Rules.
+# --- our KWin window rule: hidden from the task bar, opacity ----------------------------------------------------------
+# Wayland gives a program no way to leave the task bar or to make its window transparent itself, so both are a KWin
+# window rule for our app id. It is visible and removable in System Settings → Window Management → Window Rules.
 
 RULE = APP_NAME
-_RULE_KEYS = {"Description": f"{APP_NAME}: tray only (managed by {APP_NAME})", "wmclass": APP_NAME,
-              "wmclassmatch": "1", "skiptaskbar": "true", "skiptaskbarrule": "2"}
+_RULE_BASE = {"Description": f"{APP_NAME} (managed by {APP_NAME})", "wmclass": APP_NAME, "wmclassmatch": "1"}
+_RULE_OPTIONAL = ("skiptaskbar", "skiptaskbarrule", "opacityactive", "opacityactiverule", "opacityinactive",
+                  "opacityinactiverule")
+FORCE = "2"
 
 
 def _rules_file() -> Path:
@@ -163,32 +166,144 @@ def taskbar_rule_available() -> bool:
                 and "KDE" in os.environ.get("XDG_CURRENT_DESKTOP", "").upper())
 
 
+def wanted_rule(skip_taskbar: bool, opacity: int) -> dict[str, str]:
+    """The keys our rule needs; empty if it needs none (then there is no rule at all)."""
+    keys = {}
+    if skip_taskbar:
+        keys.update(skiptaskbar="true", skiptaskbarrule=FORCE)
+    if opacity < 100:
+        keys.update(opacityactive=str(opacity), opacityactiverule=FORCE, opacityinactive=str(opacity),
+                    opacityinactiverule=FORCE)
+    return {**_RULE_BASE, **keys} if keys else {}
+
+
+def current_rule() -> dict[str, str]:
+    if RULE not in _rule_list():
+        return {}
+    keys = {}
+    for key in (*_RULE_BASE, *_RULE_OPTIONAL):
+        value = _kconfig("read", "--group", RULE, "--key", key)
+        if value:
+            keys[key] = value
+    return keys
+
+
 def hidden_from_taskbar() -> bool:
-    return RULE in _rule_list() and _kconfig("read", "--group", RULE, "--key", "skiptaskbar") == "true"
+    return current_rule().get("skiptaskbar") == "true"
 
 
-def set_hidden_from_taskbar(hide: bool) -> bool:
-    """Add or remove our KWin rule; kwinrulesrc is backed up first. Returns True if something changed."""
-    if not taskbar_rule_available() or hide == hidden_from_taskbar():
+def set_window_rule(skip_taskbar: bool, opacity: int) -> bool:
+    """Write, change or remove our KWin rule; kwinrulesrc is backed up first. Returns True if something changed."""
+    if not taskbar_rule_available():
+        return False
+    wanted = wanted_rule(skip_taskbar, opacity)
+    if wanted == current_rule():
         return False
     path = _rules_file()
     if path.exists():
         try:
-            backup = state_dir() / f"kwinrulesrc-before-{'hide' if hide else 'show'}-{time.strftime('%Y%m%d-%H%M%S')}"
+            backup = state_dir() / f"kwinrulesrc-before-{time.strftime('%Y%m%d-%H%M%S')}"
             backup.parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(path, backup)
         except OSError as error:
             log.warning("Window rule backup failed, rules left unchanged: %s", error)
             return False
     rules = [name for name in _rule_list() if name != RULE]
-    for key, value in _RULE_KEYS.items():
-        _kconfig("write", "--group", RULE, "--key", key, *((value,) if hide else ("--delete",)))
-    if hide:
+    for key in (*_RULE_BASE, *_RULE_OPTIONAL):
+        if key not in wanted:
+            _kconfig("write", "--group", RULE, "--key", key, "--delete")
+    for key, value in wanted.items():
+        _kconfig("write", "--group", RULE, "--key", key, value)
+    if wanted:
         rules.append(RULE)
     _kconfig("write", "--group", "General", "--key", "rules", ",".join(rules))
     _kconfig("write", "--group", "General", "--key", "count", str(len(rules)))
     _reconfigure_kwin()
     return True
+
+
+# --- docking at a screen edge, opacity at once (KWin script) ----------------------------------------------------------
+# Under Wayland a program cannot place its own window. A small KWin script puts it at the left or right edge of the
+# work area (the screen without its panels), full height, keeping the window's width. It also sets the opacity
+# of the open window: the window rule only acts when a window appears, and KWin keeps the old opacity of an open
+# window when the rule goes away.
+
+_DOCK_PLUGIN = f"{APP_NAME}-arrange"
+_DOCK_SCRIPT = """
+var edge = "%(edge)s";
+var all = workspace.windowList();
+for (var i = 0; i < all.length; i++) {
+  var w = all[i];
+  if (w.resourceClass != "%(app)s" || !w.normalWindow) continue;
+  w.opacity = %(opacity)s;
+  if ((edge != "left" && edge != "right") || w.minimized) continue;
+  var area = workspace.clientArea(KWin.MaximizeArea, w);
+  var width = Math.min(w.frameGeometry.width, area.width);
+  var x = edge == "left" ? area.x : area.x + area.width - width;
+  w.frameGeometry = {x: x, y: area.y, width: width, height: area.height};
+}
+"""
+
+
+def _kwin_scripting():
+    from PyQt6.QtDBus import QDBusConnection, QDBusInterface
+    bus = QDBusConnection.sessionBus()
+    scripting = QDBusInterface("org.kde.KWin", "/Scripting", "org.kde.kwin.Scripting", bus)
+    return scripting if scripting.isValid() else None
+
+
+def docking_available() -> bool:
+    try:
+        from PyQt6.QtDBus import QDBusConnection
+    except ImportError:
+        return False
+    interface = QDBusConnection.sessionBus().interface()
+    return bool(interface and interface.isServiceRegistered("org.kde.KWin").value())
+
+
+_arrange_calls = itertools.count(1)
+
+
+def arrange_window(edge: str, opacity: int) -> str | None:
+    """Set the opacity (percent) of our window and move it to the left or right screen edge, full height (any
+    other edge: it stays where it is). Returns the name of the KWin script, to unload it later, or None.
+
+    Each call loads the script under a new name and starts it with Scripting.start(): KWin numbers scripts by
+    the length of its list (so a /Scripting/ScriptN path can belong to an older script) and unloads them only
+    later, so a name used just before may still be taken."""
+    try:
+        from PyQt6.QtDBus import QDBusMessage
+        scripting = _kwin_scripting()
+    except ImportError:
+        return None
+    if scripting is None:
+        return None
+    path = state_dir() / "arrange.js"
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(_DOCK_SCRIPT % {"app": APP_NAME, "edge": edge if edge in ("left", "right") else "",
+                                        "opacity": max(20, min(int(opacity), 100)) / 100}, encoding="utf-8")
+    except OSError as error:
+        log.warning("Cannot write the window script: %s", error)
+        return None
+    name = f"{_DOCK_PLUGIN}-{os.getpid()}-{next(_arrange_calls)}"
+    reply = scripting.call("loadScript", str(path), name)
+    if reply.type() == QDBusMessage.MessageType.ErrorMessage or not reply.arguments() \
+            or int(reply.arguments()[0]) < 0:
+        log.warning("KWin did not load the window script: %s", reply.errorMessage())
+        return None
+    scripting.call("start")
+    return name
+
+
+def unload_script(name: str) -> None:
+    """Unload a script of arrange_window() again (it has done its work once it ran)."""
+    try:
+        scripting = _kwin_scripting()
+    except ImportError:
+        return
+    if scripting is not None:
+        scripting.call("unloadScript", name)
 
 
 def _reconfigure_kwin() -> None:

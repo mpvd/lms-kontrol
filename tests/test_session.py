@@ -45,16 +45,22 @@ class TaskbarRuleTest(unittest.TestCase):
             rules.write_text("[1]\nDescription=other\nwmclass=Other\n\n[General]\ncount=1\nrules=1\n",
                              encoding="utf-8")
             self.assertFalse(session.hidden_from_taskbar())
-            self.assertTrue(session.set_hidden_from_taskbar(True))
+            self.assertTrue(session.set_window_rule(True, 100))
             self.assertTrue(session.hidden_from_taskbar())
             self.assertEqual(session._rule_list(), ["1", "lms-kontrol"])
-            self.assertFalse(session.set_hidden_from_taskbar(True))       # nothing to do
-            self.assertTrue(session.set_hidden_from_taskbar(False))
+            self.assertFalse(session.set_window_rule(True, 100))       # nothing to do
+            self.assertTrue(session.set_window_rule(True, 80))         # opacity added to the same rule
+            self.assertEqual(session.current_rule()["opacityinactive"], "80")
+            self.assertTrue(session.set_window_rule(False, 80))        # only the opacity stays
             self.assertFalse(session.hidden_from_taskbar())
+            self.assertEqual(session.current_rule()["opacityactive"], "80")
+            self.assertEqual(session._rule_list(), ["1", "lms-kontrol"])
+            self.assertTrue(session.set_window_rule(False, 100))       # nothing left: the rule goes
             self.assertEqual(session._rule_list(), ["1"])
             text = rules.read_text(encoding="utf-8")
             self.assertIn("wmclass=Other", text)
             self.assertNotIn("skiptaskbar", text)
+            self.assertNotIn("opacity", text)
             backups = os.listdir(Path(home) / "lms-kontrol")
             self.assertTrue(any(name.startswith("kwinrulesrc-before") for name in backups))
 

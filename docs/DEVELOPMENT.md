@@ -51,3 +51,9 @@ Actions whose `nextWindow` is `nowPlaying`, `parent`, `refresh` … are commands
 - KDE command shortcuts: `setForeignShortcut` stores the key but leaves the action inactive (`Component.isActive`
   is false), so pressing the key does nothing although `invokeShortcut` works. Use `setShortcut` with the flags
   SetPresent | NoAutoloading. F16/F17 are XF86Launch7/8, which Qt calls Key_Launch7/8 ("Launch (7)/(8)").
+- KWin scripts over D-Bus (`/Scripting` `loadScript`): the id KWin returns is the length of its script list, so
+  `/Scripting/Script<id>` can belong to an older script that is still loaded, and `unloadScript` only takes
+  effect later (a name just unloaded is still "loaded"). `session.arrange_window` therefore loads each run under
+  a new name, starts it with `Scripting.start()` and unloads it a few seconds later.
+- A force rule for the opacity only acts when a window appears, and KWin keeps the opacity of an open window
+  when the rule is removed; the arrange script sets `window.opacity` directly as well.

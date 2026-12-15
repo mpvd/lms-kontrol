@@ -96,6 +96,17 @@
  "At the end of this song": "À la fin de ce titre",
  "Sleep in {time}": "Arrêt dans {time}",
  "Switch the player off after a while": "Éteindre le lecteur après un moment",
- "Show in the desktop's media controls (media widget, lock screen, media keys)": "Afficher dans les contrôles multimédia du bureau (widget, écran de verrouillage, touches multimédia)",
- "Uses MPRIS. Switched off, the media keys and Plasma's media widget no longer control lms-kontrol.": "Utilise MPRIS. Désactivé, les touches multimédia et le widget de Plasma ne contrôlent plus lms-kontrol."
+ "Show in the desktop's media controls (MPRIS)": "Afficher dans les contrôles multimédia du bureau (MPRIS)",
+ "Uses MPRIS. Switched off, the media keys and Plasma's media widget no longer control lms-kontrol.": "Utilise MPRIS. Désactivé, les touches multimédia et le widget de Plasma ne contrôlent plus lms-kontrol.",
+ "Settings": "Paramètres",
+ "Muted": "Muet",
+ "Sound on": "Rétablir le son",
+ "Window opacity": "Opacité de la fenêtre",
+ "100 % is not transparent. Needs KDE Plasma (KWin window rule).": "100 % n'est pas transparent. Nécessite KDE Plasma (règle de fenêtre KWin).",
+ "Dock at the screen edge": "Ancrer au bord de l'écran",
+ "Off": "Désactivé",
+ "Left edge": "Bord gauche",
+ "Right edge": "Bord droit",
+ "The window takes the full height of the screen at that edge.": "La fenêtre occupe toute la hauteur de l'écran sur ce bord.",
+ "Needs KDE Plasma (KWin)": "Nécessite KDE Plasma (KWin)"
 }

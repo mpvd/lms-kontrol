@@ -39,6 +39,8 @@ class Config:
     language: str = "auto"
     hidden_tabs: str = ""            # built-in tabs the user switched off: favorites, home, music, playing
     volume_step: int = 3
+    opacity: int = 100               # window opacity in percent (KWin rule); 100 = not transparent
+    dock: str = "off"                # off, left or right: the window sits at that screen edge, full height
     path: Path | None = None
 
     @property
@@ -60,6 +62,7 @@ class Config:
 
 
 SHOW_IN = ("both", "tray", "taskbar")
+DOCK = ("off", "left", "right")
 BUILTIN_TABS = ("favorites", "home", "music", "playing")
 
 # which [section] each setting lives in
@@ -67,7 +70,7 @@ _SECTIONS = {
     "host": "server", "port": "server", "cli_port": "server", "user": "server",
     "player_id": "player", "player_name": "player",
     "show_in": "ui", "close_to_tray": "ui", "start_hidden": "ui", "osd": "ui", "mpris": "ui", "language": "ui",
-    "hidden_tabs": "ui",
+    "hidden_tabs": "ui", "opacity": "ui", "dock": "ui",
     "volume_step": "control",
 }
 
@@ -111,6 +114,9 @@ def load(path: str | Path | None = None) -> Config:
     if cfg.show_in not in SHOW_IN:
         cfg.show_in = "both"
     cfg.volume_step = max(1, min(cfg.volume_step, 25))
+    cfg.opacity = max(20, min(cfg.opacity, 100))
+    if cfg.dock not in DOCK:
+        cfg.dock = "off"
     for name in ("port", "cli_port"):
         if not 0 < getattr(cfg, name) < 65536:
             setattr(cfg, name, getattr(Config, name))

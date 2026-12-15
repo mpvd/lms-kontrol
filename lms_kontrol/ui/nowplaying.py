@@ -1,19 +1,33 @@
 # SPDX-FileCopyrightText: 2026 mpvd
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""The control bar (always visible) and the "Now playing" page: cover, volume knob, queue and seek bar."""
+"""The control bar (always visible) and the "Now playing" page: queue on top, track info and volume knob below."""
 
 from __future__ import annotations
 
 from PyQt6.QtCore import QSize, Qt, QTimer
-from PyQt6.QtGui import QAction, QPixmap
-from PyQt6.QtWidgets import (QCheckBox, QHBoxLayout, QLabel, QListWidget, QListWidgetItem, QMenu, QSizePolicy,
-                             QSlider, QStyle, QToolButton, QVBoxLayout, QWidget)
+from PyQt6.QtGui import QAction, QIcon, QPixmap
+from PyQt6.QtWidgets import (QHBoxLayout, QLabel, QListWidget, QListWidgetItem, QMenu, QSizePolicy, QSlider, QStyle,
+                             QToolButton, QVBoxLayout, QWidget)
 
+from .. import protocol
 from ..i18n import tr
 from .dial import VolumeDial
 from .icons import icon
 
 ROLE = Qt.ItemDataRole.UserRole
+ICON = 40              # list icons, as in the other tabs
+
+
+def volume_icon(volume: int, muted: bool) -> QIcon:
+    if muted:
+        return icon("audio-volume-muted", "audio-volume-low")
+    if volume <= 0:
+        return icon("audio-volume-off", "audio-volume-muted")
+    if volume < 34:
+        return icon("audio-volume-low", "audio-volume-medium")
+    if volume < 67:
+        return icon("audio-volume-medium")
+    return icon("audio-volume-high", "audio-volume-medium")
 
 
 def _elide(label: QLabel, text: str) -> None:
@@ -62,6 +76,7 @@ class ControlBar(QWidget):
         self.volume = QSlider(Qt.Orientation.Horizontal, minimum=0, maximum=100, toolTip=tr("Volume"))
         self.volume.setFixedWidth(120)
         self.volume_label = QLabel(minimumWidth=32)
+        self.volume_icon = QLabel()
         texts = QVBoxLayout()
         texts.addStretch()
         texts.addWidget(self.line1)
@@ -74,7 +89,7 @@ class ControlBar(QWidget):
         for widget in (self.prev, self.play, self.next):
             layout.addWidget(widget)
         layout.addSpacing(8)
-        layout.addWidget(QLabel(pixmap=icon("audio-volume-medium").pixmap(16, 16)))
+        layout.addWidget(self.volume_icon)
         layout.addWidget(self.volume)
         layout.addWidget(self.volume_label)
 
@@ -111,6 +126,11 @@ class ControlBar(QWidget):
             self.volume.setValue(player.volume)
             self.volume.blockSignals(False)
             self.volume_label.setText(f"{player.volume}")
+        if (player.volume, player.muted) != getattr(self, "_volume_state", None):
+            self._volume_state = (player.volume, player.muted)
+            self.volume_icon.setPixmap(volume_icon(player.volume, player.muted).pixmap(16, 16))
+            self.volume_icon.setToolTip(tr("Muted") if player.muted else "")
+            self.volume_label.setEnabled(not player.muted)
         path = player.artwork(self.COVER * 2)
         if path != self._cover_path:
             self._cover_path = path
@@ -134,18 +154,21 @@ REPEAT = {0: "Repeat: off", 1: "Repeat: this song", 2: "Repeat: whole queue"}
 
 
 class NowPlaying(QWidget):
-    COVER = 220
+    COVER = 128
+    BUTTON = 36            # quieter / mute / louder
 
     def __init__(self, app, parent=None):
         super().__init__(parent)
         self.app = app
-        self.cover = QLabel(alignment=Qt.AlignmentFlag.AlignCenter, minimumSize=QSize(160, 160))
-        self.title = QLabel(alignment=Qt.AlignmentFlag.AlignCenter, wordWrap=True)
-        self.details = QLabel(alignment=Qt.AlignmentFlag.AlignCenter, wordWrap=True)
-        self.facts = QLabel(alignment=Qt.AlignmentFlag.AlignCenter, wordWrap=True)
-        self.format = QLabel(alignment=Qt.AlignmentFlag.AlignCenter, wordWrap=True)
+        self.cover = QLabel(alignment=Qt.AlignmentFlag.AlignCenter)
+        self.cover.setFixedSize(self.COVER, self.COVER)
+        self.title = QLabel(wordWrap=True)
+        self.details = QLabel(wordWrap=True)
+        self.facts = QLabel(wordWrap=True)
+        self.format = QLabel(wordWrap=True)
         for label in (self.title, self.details, self.facts, self.format):
             label.setTextFormat(Qt.TextFormat.PlainText)
+            label.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
         for label in (self.facts, self.format):
             label.setEnabled(False)
 
@@ -161,35 +184,38 @@ class NowPlaying(QWidget):
         font.setBold(True)
         self.title.setFont(font)
 
-        # volume: knob, number, quieter / mute / louder (as in Squeezer)
+        # volume: knob with the value on it, quieter / mute / louder below (as in Squeezer)
         self.dial = VolumeDial(toolTip=tr("Volume"))
-        self.dial_value = QLabel(alignment=Qt.AlignmentFlag.AlignCenter)
-        font = self.dial_value.font()
-        font.setPointSizeF(font.pointSizeF() * 1.4)
-        font.setBold(True)
-        self.dial_value.setFont(font)
+        self.dial.setFixedSize(170, 170)
+        size = QSize(self.BUTTON, self.BUTTON)
         self.quieter = QToolButton(icon=icon("audio-volume-low", "audio-volume-medium"), toolTip=tr("Quieter"),
-                                   autoRaise=True, iconSize=QSize(24, 24))
-        self.mute = QCheckBox(tr("Mute"))
+                                   autoRaise=True, iconSize=size)
+        self.mute = QToolButton(icon=icon("audio-volume-muted", "audio-volume-low"), toolTip=tr("Mute"),
+                                checkable=True, autoRaise=True, iconSize=size)
         self.louder = QToolButton(icon=icon("audio-volume-high"), toolTip=tr("Louder"), autoRaise=True,
-                                  iconSize=QSize(24, 24))
+                                  iconSize=size)
         volume_buttons = QHBoxLayout()
         volume_buttons.addStretch()
         volume_buttons.addWidget(self.quieter)
-        volume_buttons.addSpacing(12)
+        volume_buttons.addSpacing(8)
         volume_buttons.addWidget(self.mute)
-        volume_buttons.addSpacing(12)
+        volume_buttons.addSpacing(8)
         volume_buttons.addWidget(self.louder)
         volume_buttons.addStretch()
 
-        # queue with shuffle and repeat
+        # queue with shuffle and repeat, in the style of the other tabs (bold title, 40 px pictures)
         self.shuffle = QToolButton(autoRaise=True, toolButtonStyle=Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
         self.repeat = QToolButton(autoRaise=True, toolButtonStyle=Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
-        self.queue = QListWidget()
+        queue_title = QLabel(tr("Queue"))
+        font = queue_title.font()
+        font.setBold(True)
+        queue_title.setFont(font)
+        self.queue = QListWidget(iconSize=QSize(ICON, ICON), wordWrap=True)
+        self.queue.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         self.queue.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
         queue_header = QHBoxLayout()
-        queue_header.addWidget(QLabel(tr("Queue")))
-        queue_header.addStretch()
+        queue_header.setContentsMargins(6, 0, 0, 0)
+        queue_header.addWidget(queue_title, 1)
         queue_header.addWidget(self.shuffle)
         queue_header.addWidget(self.repeat)
 
@@ -202,30 +228,34 @@ class NowPlaying(QWidget):
         seek_row.addWidget(self.seek, 1)
         seek_row.addWidget(self.remaining)
 
-        left = QVBoxLayout()
-        left.addWidget(self.cover)
-        left.addWidget(self.title)
-        left.addWidget(self.details)
-        left.addSpacing(6)
-        left.addWidget(self.facts)
-        left.addWidget(self.format)
-        left.addSpacing(6)
-        left.addWidget(self.sleep, 0, Qt.AlignmentFlag.AlignHCenter)
-        left.addStretch()
-        left.addWidget(self.dial, 0, Qt.AlignmentFlag.AlignHCenter)
-        left.addWidget(self.dial_value)
-        left.addLayout(volume_buttons)
-        right = QVBoxLayout()
-        right.addLayout(queue_header)
-        right.addWidget(self.queue, 1)
-        top = QHBoxLayout()
-        top.addLayout(left, 1)
-        top.addLayout(right, 1)
+        # bottom left: cover and what plays; bottom right: volume
+        texts = QVBoxLayout()
+        texts.addWidget(self.title)
+        texts.addWidget(self.details)
+        texts.addSpacing(4)
+        texts.addWidget(self.facts)
+        texts.addWidget(self.format)
+        texts.addStretch()
+        texts.addWidget(self.sleep, 0, Qt.AlignmentFlag.AlignLeft)
+        info = QHBoxLayout()
+        info.addWidget(self.cover, 0, Qt.AlignmentFlag.AlignTop)
+        info.addSpacing(8)
+        info.addLayout(texts, 1)
+        volume = QVBoxLayout()
+        volume.addWidget(self.dial, 0, Qt.AlignmentFlag.AlignHCenter)
+        volume.addLayout(volume_buttons)
+        bottom = QHBoxLayout()
+        bottom.addLayout(info, 1)
+        bottom.addSpacing(8)
+        bottom.addLayout(volume)
+
         layout = QVBoxLayout(self)
-        margins = layout.contentsMargins()
-        layout.setContentsMargins(margins.left(), 14, margins.right(), margins.bottom())
-        layout.addLayout(top, 1)
-        layout.addSpacing(6)
+        layout.setContentsMargins(0, 10, 0, 0)
+        layout.addLayout(queue_header)
+        layout.addWidget(self.queue, 1)
+        layout.addSpacing(8)
+        layout.addLayout(bottom)
+        layout.addSpacing(4)
         layout.addLayout(seek_row)
 
         self._cover_path = None
@@ -258,15 +288,13 @@ class NowPlaying(QWidget):
         self.app.player.want_queue = False
 
     # --- volume ---------------------------------------------------------------------------------------------------
-    def _on_dial(self, value: int) -> None:
-        self.dial_value.setText(str(value))
+    def _on_dial(self, _value: int) -> None:
         self._volume_timer.start()
 
     def _step(self, steps: int) -> None:
         self._volume_timer.stop()
         volume = self.app.player.change_volume(steps * self.app.config.volume_step)
         self.dial.setValue(volume)
-        self.dial_value.setText(str(volume))
 
     # --- view -----------------------------------------------------------------------------------------------------
     def update_view(self) -> None:
@@ -281,9 +309,9 @@ class NowPlaying(QWidget):
         self.format.setVisible(bool(technical))
         if not self.dial.dragging() and not self._volume_timer.isActive():
             self.dial.setValue(player.volume)
-            self.dial_value.setText(str(player.volume))
         self.dial.setMuted(player.muted)
         self.mute.setChecked(player.muted)
+        self.mute.setToolTip(tr("Sound on") if player.muted else tr("Mute"))
         self.shuffle.setIcon(icon("media-playlist-shuffle", "media-random-tracks-amarok"))
         self.shuffle.setText({1: tr("Songs"), 2: tr("Albums")}.get(player.shuffle, ""))
         self.shuffle.setToolTip(tr(SHUFFLE[player.shuffle if player.shuffle in SHUFFLE else 0]))
@@ -357,16 +385,27 @@ class NowPlaying(QWidget):
         position = min(position, duration)
         self.elapsed.setText(_clock(position))
         self.remaining.setText("-" + _clock(duration - position))
+
+    # --- queue ----------------------------------------------------------------------------------------------------
     def update_queue(self) -> None:
         self.queue.clear()
         for number, track in enumerate(self.app.player.queue, 1):
-            line = str(track.get("title") or "")
-            if track.get("artist"):
-                line += f" – {track['artist']}"
-            item = QListWidgetItem(f"{number}. {line}")
+            line = f"{number}. {track.get('title') or ''}"
+            below = " – ".join(str(track[key]) for key in ("artist", "album") if track.get(key))
+            item = QListWidgetItem(icon("media-playback-start"), f"{line}\n{below}" if below else line)
             item.setData(ROLE, track)
+            path = protocol.status_artwork(track, ICON * 2)
+            if path:
+                self.app.artwork.get(path, lambda pixmap, w=item: self._set_icon(w, pixmap))
             self.queue.addItem(item)
         self._mark_queue()
+
+    @staticmethod
+    def _set_icon(item: QListWidgetItem, pixmap: QPixmap) -> None:
+        try:
+            item.setIcon(QIcon(pixmap))
+        except RuntimeError:                   # the queue was filled again meanwhile
+            pass
 
     def _mark_queue(self) -> None:
         current = self.app.player.index
