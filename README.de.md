@@ -18,6 +18,18 @@ Schlanke Fernbedienung für den **[Lyrion Music Server](https://lyrion.org/)** (
   an den gewählten Player, mit etwa einer Sekunde Verzögerung.
 - Der Player wird einmal gewählt und gespeichert. Server im selben Subnetz werden automatisch gefunden.
 
+<p align="center">
+  <img src="docs/screenshots/now-playing.png" alt="Läuft gerade" width="32%">
+  <img src="docs/screenshots/favorites.png" alt="Favoriten" width="32%">
+  <img src="docs/screenshots/music-folder.png" alt="Ein Ordner der Bibliothek als eigener Reiter" width="32%">
+</p>
+<p align="center">
+  <img src="docs/screenshots/settings.png" alt="Einstellungen" width="49%">
+  <img src="docs/screenshots/about.png" alt="Über" width="43%">
+</p>
+
+Die Bilder zeigen die englische Oberfläche.
+
 ## Voraussetzungen
 
 - KDE Plasma 6 (entwickelt unter Kubuntu mit Plasma 6.6, Qt 6.10, Python 3.14).

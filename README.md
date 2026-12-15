@@ -18,6 +18,16 @@ on the **KDE Plasma** desktop, in the spirit of Squeezer on Android.
   everything) to the chosen player, about one second late.
 - Choose the player once; it is remembered. Servers in the same subnet are found automatically.
 
+<p align="center">
+  <img src="docs/screenshots/now-playing.png" alt="Now playing" width="32%">
+  <img src="docs/screenshots/favorites.png" alt="Favorites" width="32%">
+  <img src="docs/screenshots/music-folder.png" alt="A library folder opened as an own tab" width="32%">
+</p>
+<p align="center">
+  <img src="docs/screenshots/settings.png" alt="Settings" width="49%">
+  <img src="docs/screenshots/about.png" alt="About" width="43%">
+</p>
+
 ## Requirements
 
 - KDE Plasma 6 (developed on Kubuntu with Plasma 6.6, Qt 6.10, Python 3.14). The window and the command line
