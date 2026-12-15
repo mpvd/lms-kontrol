@@ -46,8 +46,11 @@ FFMPEG_ENCODE = ["-hide_banner", "-loglevel", "error", "-fflags", "nobuffer", "-
                  "-b:a", "320k", "-f", "mp3", "-flush_packets", "1", "pipe:1"]
 # A low declared bitrate makes LMS start the player after a small amount of data (it waits for bitrate × bufferSecs).
 # Measured with a Squeezebox Touch: 0.7 s from this computer to the loudspeaker, 0.9 s without the header.
-HTTP_HEADER = ("HTTP/1.0 200 OK\r\nContent-Type: audio/mpeg\r\nicy-br: 32\r\nicy-name: {name}\r\n"
+HTTP_HEADER = ("HTTP/1.0 200 OK\r\nContent-Type: audio/mpeg\r\nicy-br: 32\r\nicy-name: {name}\r\n{metaint}"
                "Cache-Control: no-cache\r\nConnection: close\r\n\r\n")
+# Shoutcast metadata, as radio stations send it: the title, and in StreamUrl a picture that LMS shows as the cover
+ICY_METAINT = 8192
+ARTWORK_SIZE = 300
 OWN_URL = re.compile(r"^http://([^/:]+|\[[^\]]+\]):\d+/lms-kontrol/[0-9a-f]+\.mp3$")
 
 
@@ -161,6 +164,39 @@ def request_path(data: bytes) -> str | None:
     if len(line) >= 2 and line[0] == "GET":
         return line[1]
     return ""
+
+
+def request_header(data: bytes, name: str) -> str:
+    """The value of one header of an HTTP request ('' if absent); names are case-insensitive."""
+    for line in data.split(b"\n")[1:]:
+        key, _, value = line.decode("latin-1").partition(":")
+        if key.strip().lower() == name.lower():
+            return value.strip()
+    return ""
+
+
+def icy_block(title: str, artwork_url: str) -> bytes:
+    """One Shoutcast metadata block: a length byte (×16), then the text padded with zeros."""
+    title = title.replace("'", "\u2019")
+    text = f"StreamTitle='{title}';StreamUrl='{artwork_url}';".encode("utf-8")[:255 * 16]
+    blocks = (len(text) + 15) // 16
+    return bytes([blocks]) + text.ljust(blocks * 16, b"\0")
+
+
+def with_metadata(data: bytes, position: int, block: bytes) -> tuple[bytes, int, bool]:
+    """Insert metadata into the MP3 after every ICY_METAINT bytes of sound. `position` counts the sound bytes since
+    the last block; `block` is what to insert next (b"\0" = nothing new). Returns the data, the new position and
+    whether `block` was used."""
+    out, used = bytearray(), False
+    while data:
+        take = data[:ICY_METAINT - position]
+        out += take
+        position += len(take)
+        data = data[len(take):]
+        if position == ICY_METAINT:
+            out += block
+            block, used, position = b"\0", True, 0
+    return bytes(out), position, used
 
 
 def left_by_others(url: str, mode: str, power: bool, own_url: str) -> bool:
@@ -285,6 +321,9 @@ class _Client(QObject):
         self.request = b""
         self.encoder: subprocess.Popen | None = None
         self.reader: _Reader | None = None
+        self.icy = False                       # the client asked for metadata (Icy-MetaData: 1)
+        self.icy_position = 0
+        self.icy_sent = ""                     # the title last sent
         self.peer = socket_.peerAddress().toString()
         self._closed = False
         socket_.setParent(self)
@@ -299,13 +338,21 @@ class _Client(QObject):
         path = request_path(self.request)
         if path is None and len(self.request) < 8192:
             return
+        if path == self.server.artwork_path:
+            picture = self.server.artwork()
+            self.socket.write(b"HTTP/1.0 200 OK\r\nContent-Type: image/png\r\nContent-Length: %d\r\n"
+                              b"Connection: close\r\n\r\n" % len(picture) + picture)
+            self.socket.disconnectFromHost()
+            return
         if path != self.server.path:
             log.info("Speaker: refused %s from %s", (path or "?")[:40], self.peer)
             self.socket.write(b"HTTP/1.0 404 Not Found\r\nConnection: close\r\n\r\n")
             self.socket.disconnectFromHost()
             return
-        log.info("Speaker: stream to %s", self.peer)
-        self.socket.write(HTTP_HEADER.format(name=self.server.title).encode("utf-8", "replace"))
+        self.icy = request_header(self.request, "Icy-MetaData") == "1"
+        log.info("Speaker: stream to %s%s", self.peer, " with metadata" if self.icy else "")
+        metaint = f"icy-metaint: {ICY_METAINT}\r\n" if self.icy else ""
+        self.socket.write(HTTP_HEADER.format(name=self.server.title, metaint=metaint).encode("utf-8", "replace"))
         try:
             self.encoder = _spawn(["ffmpeg", *FFMPEG_ENCODE], stdin=True)
         except OSError as error:
@@ -326,6 +373,12 @@ class _Client(QObject):
             self.close()
 
     def _on_mp3(self, data: bytes) -> None:
+        if self.icy:
+            title = self.server.title
+            block = icy_block(title, self.server.artwork_url) if title != self.icy_sent else b"\0"
+            data, self.icy_position, used = with_metadata(data, self.icy_position, block)
+            if used:
+                self.icy_sent = title
         self.socket.write(data)
         if self.socket.bytesToWrite() > MAX_UNSENT:
             log.info("Speaker: %s falls behind, dropped", self.peer)
@@ -362,6 +415,9 @@ class Speaker(QObject):
         self.address: str | None = None
         self.url = ""
         self.path = ""
+        self.artwork_path = ""
+        self.artwork_url = ""
+        self._artwork: bytes | None = None
         self.title = ""
         self.port = 0
         self._name = ""
@@ -449,6 +505,8 @@ class Speaker(QObject):
         token = secrets.token_hex(8)
         self.path = f"/lms-kontrol/{token}.mp3"
         self.url = stream_url(self.address, self.port, token)
+        self.artwork_path = self.path[:-4] + ".png"
+        self.artwork_url = self.url[:-4] + ".png"
         self._pw = Snapshot()
         self._json = JsonStream()
         self._captured.clear()
@@ -714,6 +772,17 @@ class Speaker(QObject):
         pcm += bytes(size - len(pcm))
         for client in self._clients:
             client.feed(pcm)
+
+    def artwork(self) -> bytes:
+        """lms-kontrol's symbol as PNG: the cover LMS shows for this stream."""
+        if self._artwork is None:
+            from PyQt6.QtCore import QBuffer, QIODevice
+            from .ui.icons import app_symbol
+            buffer = QBuffer()
+            buffer.open(QIODevice.OpenModeFlag.WriteOnly)
+            app_symbol(ARTWORK_SIZE).save(buffer, "PNG")
+            self._artwork = bytes(buffer.data())
+        return self._artwork
 
     # --- HTTP --------------------------------------------------------------------------------------------------------
     def _on_connection(self) -> None:

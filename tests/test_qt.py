@@ -38,6 +38,7 @@ class WindowTest(unittest.TestCase):
             from unittest import mock
             from lms_kontrol import speaker
             self.assertFalse(window.speaker_button.isChecked())
+            self.assertTrue(app.speaker.artwork().startswith(b"\x89PNG"))     # the cover LMS shows
             with mock.patch.object(speaker, "missing_tools", return_value=["pw-record"]):
                 window.update_speaker()
                 self.assertFalse(window.speaker_button.isEnabled())

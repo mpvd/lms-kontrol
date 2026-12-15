@@ -4,8 +4,8 @@
 
 from __future__ import annotations
 
-from PyQt6.QtCore import QSize
-from PyQt6.QtGui import QColor, QIcon, QPainter
+from PyQt6.QtCore import QRectF, Qt
+from PyQt6.QtGui import QColor, QIcon, QLinearGradient, QPainter, QPainterPath, QPen, QPixmap
 from PyQt6.QtWidgets import QApplication, QStyle
 
 SP = QStyle.StandardPixmap
@@ -31,32 +31,63 @@ FALLBACK = {
     "list-add": SP.SP_FileDialogNewFolder,
     "application-exit": SP.SP_DialogCloseButton,
     "audio-x-generic": SP.SP_MediaVolume,
-    "audio-speakers": SP.SP_MediaVolume,
     "lms-kontrol": SP.SP_MediaVolume,
 }
 
 
-def tinted(base: QIcon, color: QColor, size: int) -> QIcon:
-    """The icon in one colour (e.g. the text colour: light on a dark scheme), drawn sharp on HiDPI screens."""
-    scale = 2
-    picture = base.pixmap(QSize(size * scale, size * scale))
-    if picture.isNull():
-        return base
+def app_symbol(size: int, color: QColor | None = None, scale: int = 1) -> QPixmap:
+    """lms-kontrol's symbol (data/lms-kontrol.svg) drawn by hand, so no SVG module is needed: the blue tile with the
+    white speaker, or with `color` only the speaker and its waves in that colour (the holes see-through)."""
+    picture = QPixmap(size * scale, size * scale)
+    picture.fill(Qt.GlobalColor.transparent)
     painter = QPainter(picture)
-    painter.setCompositionMode(QPainter.CompositionMode.CompositionMode_SourceIn)
-    painter.fillRect(picture.rect(), color)
+    painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+    if color is None:
+        painter.scale(size * scale / 64, size * scale / 64)
+        gradient = QLinearGradient(0, 4, 0, 60)
+        gradient.setColorAt(0, QColor("#3daee9"))
+        gradient.setColorAt(1, QColor("#1d7fb8"))
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(gradient)
+        painter.drawRoundedRect(QRectF(4, 4, 56, 56), 12, 12)
+        front, hole = QColor("#fcfcfc"), QColor("#1d7fb8")
+    else:
+        painter.scale(size * scale / 42, size * scale / 42)      # only the speaker and its waves, centred
+        painter.translate(-13, -11)
+        front, hole = QColor(color), None
+    painter.setPen(Qt.PenStyle.NoPen)
+    painter.setBrush(front)
+    painter.drawRoundedRect(QRectF(15, 16, 20, 32), 4, 4)
+    if hole is None:
+        painter.setCompositionMode(QPainter.CompositionMode.CompositionMode_Clear)
+    else:
+        painter.setBrush(hole)
+    painter.drawEllipse(QRectF(19, 32, 12, 12))
+    painter.drawEllipse(QRectF(22, 21.5, 6, 6))
+    painter.setCompositionMode(QPainter.CompositionMode.CompositionMode_SourceOver)
+    painter.setBrush(front)
+    painter.drawEllipse(QRectF(22.8, 35.8, 4.4, 4.4))
+    pen = QPen(front, 3.2)
+    pen.setCapStyle(Qt.PenCapStyle.RoundCap)
+    painter.setPen(pen)
+    painter.setBrush(Qt.BrushStyle.NoBrush)
+    waves = QPainterPath()
+    for centre, radius, angle in ((33.859, 10, 44.43), (34.458, 17, 44.90)):
+        box = QRectF(centre - radius, 32 - radius, 2 * radius, 2 * radius)
+        waves.arcMoveTo(box, angle)
+        waves.arcTo(box, angle, -2 * angle)
+    painter.drawPath(waves)
     painter.end()
     picture.setDevicePixelRatio(scale)
-    result = QIcon(picture)
+    return picture
+
+
+def symbol_icon(color: QColor, size: int) -> QIcon:
+    """The speaker of lms-kontrol's symbol in one colour (e.g. the text colour: light on a dark scheme)."""
+    result = QIcon(app_symbol(size, color, scale=2))
     faded = QColor(color)
     faded.setAlphaF(0.35)
-    disabled = base.pixmap(QSize(size * scale, size * scale))
-    painter = QPainter(disabled)
-    painter.setCompositionMode(QPainter.CompositionMode.CompositionMode_SourceIn)
-    painter.fillRect(disabled.rect(), faded)
-    painter.end()
-    disabled.setDevicePixelRatio(scale)
-    result.addPixmap(disabled, QIcon.Mode.Disabled)
+    result.addPixmap(app_symbol(size, faded, scale=2), QIcon.Mode.Disabled)
     return result
 
 

@@ -334,7 +334,7 @@ class Application:
             menu.addAction(icon("media-skip-backward"), tr("Previous"), lambda: self.next(-1))
             self._favorites_menu = menu.addMenu(icon("starred-symbolic", "bookmarks"), tr("Favorites"))
             self._players_menu = menu.addMenu(icon("speaker", "audio-speakers"), tr("Player"))
-            self._speaker_action = menu.addAction(icon("audio-speakers", "audio-card"), "")
+            self._speaker_action = menu.addAction(self._icon(), "")
             self._speaker_action.setCheckable(True)
             self._speaker_action.triggered.connect(lambda _checked: self.speaker.toggle())
             menu.addSeparator()

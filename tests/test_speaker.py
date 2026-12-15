@@ -60,6 +60,24 @@ class SpeakerLogic(unittest.TestCase):
                          "/lms-kontrol/a.mp3")
         self.assertEqual(speaker.request_path(b"POST / HTTP/1.0\r\n\r\n"), "")
 
+    def test_icy(self):
+        request = b"GET /a.mp3 HTTP/1.0\r\nHost: x\r\nicy-metadata: 1\r\n\r\n"
+        self.assertEqual(speaker.request_header(request, "Icy-MetaData"), "1")
+        self.assertEqual(speaker.request_header(request, "Range"), "")
+        block = speaker.icy_block("Sound of Bob's PC", "http://h:1/lms-kontrol/a.png")
+        self.assertEqual(len(block), 1 + block[0] * 16)
+        self.assertIn("StreamTitle='Sound of Bob\u2019s PC';", block.decode())
+        self.assertIn("StreamUrl='http://h:1/lms-kontrol/a.png';", block.decode())
+        sound = bytes(range(256)) * 40                       # 10240 bytes: one block after 8192
+        out, position, used = speaker.with_metadata(sound, 0, block)
+        self.assertTrue(used)
+        self.assertEqual(position, len(sound) - speaker.ICY_METAINT)
+        self.assertEqual(out, sound[:speaker.ICY_METAINT] + block + sound[speaker.ICY_METAINT:])
+        out, position, used = speaker.with_metadata(sound, position, block)    # next block after 6144 more
+        self.assertEqual(out[6144:6144 + len(block)], block)
+        self.assertEqual(out[6144 + len(block):], sound[6144:])
+        self.assertEqual(speaker.with_metadata(b"x" * 10, 0, block), (b"x" * 10, 10, False))
+
     def test_left_by_others(self):
         own = "http://h:1/lms-kontrol/a.mp3"
         self.assertFalse(speaker.left_by_others(own, "play", True, own))
