@@ -289,6 +289,8 @@ class MainWindow(QMainWindow):
     def changeEvent(self, event):
         if event.type() == QEvent.Type.ActivationChange and not self.isActiveWindow():
             self.deactivated_at = time.monotonic()
+        elif event.type() == QEvent.Type.PaletteChange and hasattr(self, "speaker_button"):
+            self.update_speaker()                          # another colour scheme: tint the speaker anew
         super().changeEvent(event)
 
     def recently_active(self, within: float = 0.8) -> bool:
