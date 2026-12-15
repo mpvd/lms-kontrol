@@ -20,6 +20,7 @@ from .ui.icons import icon
 from .layout import Layout
 from .model import Favorites, HomeMenu, Player
 from .net import Artwork, Events, Rpc
+from .speaker import Speaker
 
 log = logging.getLogger(__name__)
 
@@ -39,6 +40,9 @@ class Application:
         self.player = Player(self.rpc, self.events, self.qt)
         self.favorites = Favorites(self.rpc, self.events, self.qt)
         self.home_menu = HomeMenu(self.rpc, self.qt)
+        self.speaker = Speaker(self, self.qt)
+        self.speaker.notice.connect(self.notify)
+        self.speaker.changed.connect(self._on_speaker_changed)
         self.layout = Layout()
         self.osd = Osd()
         self.window = None
@@ -137,6 +141,7 @@ class Application:
         config_module.save(self.config)
         if not first:
             if old != (self.config.host, self.config.port, self.config.user, self.config.player_id):
+                self.speaker.stop()
                 self.connect_server()
             self._setup_tray()
             if self.window:
@@ -151,6 +156,8 @@ class Application:
                 self.window.show()
         if (self.config.dock, self.config.opacity) != old_window:
             self.dock_later(force=True)
+        if not first:
+            self._on_speaker_changed()
 
     def apply_show_in(self) -> None:
         """Tray only and opacity: a KWin rule keeps the window out of the task bar and makes it transparent; with
@@ -199,6 +206,8 @@ class Application:
                 QTimer.singleShot(3000, lambda: session.unload_script(name))
 
     def choose_player(self, player_id: str, name: str) -> None:
+        if player_id != self.config.player_id:
+            self.speaker.stop()
         self.config.player_id = player_id
         self.config.player_name = name
         config_module.save(self.config)
@@ -207,6 +216,7 @@ class Application:
         if self.window:
             self.window.reset_browsers()
         self._update_tray_menu()
+        self._on_speaker_changed()
 
     def tray_enabled(self) -> bool:
         return bool(self.config.tray and QSystemTrayIcon.isSystemTrayAvailable())
@@ -215,6 +225,18 @@ class Application:
         return self.tray_enabled() and self.config.close_to_tray
 
     def quit(self) -> None:
+        """With the speaker on, the player first gets its queue back (at most two seconds)."""
+        if self.speaker.active and not self.quitting:
+            self.quitting = True
+            QTimer.singleShot(2000, self._quit_now)
+            self.speaker.stop(self._quit_now)
+            return
+        self._quit_now()
+
+    def _quit_now(self) -> None:
+        if getattr(self, "_quit_done", False):
+            return
+        self._quit_done = True
         self.quitting = True
         self.events.stop()
         if self.window:
@@ -312,6 +334,9 @@ class Application:
             menu.addAction(icon("media-skip-backward"), tr("Previous"), lambda: self.next(-1))
             self._favorites_menu = menu.addMenu(icon("starred-symbolic", "bookmarks"), tr("Favorites"))
             self._players_menu = menu.addMenu(icon("speaker", "audio-speakers"), tr("Player"))
+            self._speaker_action = menu.addAction(icon("audio-speakers", "audio-card"), "")
+            self._speaker_action.setCheckable(True)
+            self._speaker_action.triggered.connect(lambda _checked: self.speaker.toggle())
             menu.addSeparator()
             menu.addAction(icon("configure"), tr("Settings…"), self.open_setup)
             menu.addAction(icon("application-exit"), tr("Quit"), self.quit)
@@ -319,6 +344,7 @@ class Application:
             self._tray_disabled = None
         self._update_tray_menu()
         self._update_tray()
+        self._on_speaker_changed()
         self.tray.show()
 
     def _icon(self) -> QIcon:
@@ -364,6 +390,30 @@ class Application:
             action.triggered.connect(
                 lambda _c=False, p=player: self.choose_player(p.get("playerid"), p.get("name", "")))
             players.addAction(action)
+
+    # --- this computer's sound on the player --------------------------------------------------------------------------
+    def speaker_text(self) -> tuple[str, str]:
+        """Label and tool tip of the speaker button and menu entry; the tool tip says why it is unavailable."""
+        label = tr("Sound of this computer on {player}", player=self.config.player_name or "LMS")
+        reason = "" if self.speaker.active else self.speaker.unavailable()
+        return label, (tr("Not available: {reason}", reason=reason) if reason else label)
+
+    def _on_speaker_changed(self) -> None:
+        if self.tray and getattr(self, "_speaker_action", None):
+            label, tip = self.speaker_text()
+            self._speaker_action.setText(label)
+            self._speaker_action.setToolTip(tip)
+            self._speaker_action.setChecked(self.speaker.active)
+        if self.window:
+            self.window.update_speaker()
+        self._on_player_changed()
+
+    def notify(self, text: str) -> None:
+        """A short message: the tray balloon (a desktop notification), else Plasma's OSD."""
+        if self.tray and self.tray.isVisible():
+            self.tray.showMessage(self.config.player_name or APP_NAME, text, self._icon(), 8000)
+        else:
+            self.osd.text(text, "audio-speakers")
 
     # --- player actions --------------------------------------------------------------------------------------------
     def next(self, direction: int) -> None:
@@ -433,6 +483,15 @@ class Application:
             self.show_window()
         elif command == "quit":
             QTimer.singleShot(0, self.quit)            # answer the D-Bus call first
+        elif command == "speaker":
+            action = rest[0] if rest else "status"
+            if action not in ("on", "off", "toggle", "status"):
+                return f"error: speaker {action}: use on, off, toggle or status"
+            if action == "status":
+                reason = self.speaker.unavailable()
+                return self.speaker.state if self.speaker.state != "off" or not reason else f"off ({reason})"
+            if action == "toggle" or (action == "on") != self.speaker.active:
+                QTimer.singleShot(0, self.speaker.toggle)
         elif command == "volume-key":
             return "handled" if self.volume_key(rest[0] if rest else "") else "not handled"
         elif command == "vol":
@@ -462,7 +521,7 @@ class Application:
 
     def mpris_state(self) -> dict:
         player = self.player
-        status = {"play": "Playing", "pause": "Paused"}.get(player.mode, "Stopped")
+        status = self._lms_status()
         main, sub = player.headline()
         key = (player.url, main, player.artist, player.album, player.artwork(300))
         if key != self._track_key:
@@ -476,9 +535,15 @@ class Application:
                 "Position": player.elapsed * 1_000_000, "Shuffle": bool(player.shuffle),
                 "LoopStatus": LOOP_STATUS.get(player.repeat, "None"), "CanSeek": player.can_seek}
 
+    def _lms_status(self) -> str:
+        """While the player plays this computer's sound, the media keys belong to the program that makes it."""
+        if self.speaker.active:
+            return "Stopped"
+        return {"play": "Playing", "pause": "Paused"}.get(self.player.mode, "Stopped")
+
     def _on_player_changed(self) -> None:
         if self.activity:
-            self.activity.set_lms_status({"play": "Playing", "pause": "Paused"}.get(self.player.mode, "Stopped"))
+            self.activity.set_lms_status(self._lms_status())
         if self.mpris:
             self.mpris.update()
         self._update_tray()

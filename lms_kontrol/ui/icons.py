@@ -30,6 +30,7 @@ FALLBACK = {
     "list-add": SP.SP_FileDialogNewFolder,
     "application-exit": SP.SP_DialogCloseButton,
     "audio-x-generic": SP.SP_MediaVolume,
+    "audio-speakers": SP.SP_MediaVolume,
     "lms-kontrol": SP.SP_MediaVolume,
 }
 

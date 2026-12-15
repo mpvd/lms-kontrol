@@ -42,6 +42,7 @@ class Config:
     opacity: int = 100               # window opacity in percent (KWin rule); 100 = not transparent
     keep_above: bool = False         # always on top (KWin script); a window docked as a panel is anyway
     dock: str = "off"                # off, left or right: the window sits at that screen edge, full height
+    speaker_port: int = 9300         # the player fetches this computer's sound from here (see speaker.py)
     path: Path | None = None
 
     @property
@@ -74,6 +75,7 @@ _SECTIONS = {
     "show_in": "ui", "close_to_tray": "ui", "start_hidden": "ui", "osd": "ui", "mpris": "ui", "language": "ui",
     "hidden_tabs": "ui", "opacity": "ui", "dock": "ui", "keep_above": "ui",
     "volume_step": "control",
+    "speaker_port": "speaker",
 }
 
 
@@ -119,7 +121,7 @@ def load(path: str | Path | None = None) -> Config:
     cfg.opacity = max(MIN_OPACITY, min(cfg.opacity, 100))
     if cfg.dock not in DOCK:
         cfg.dock = "off"
-    for name in ("port", "cli_port"):
+    for name in ("port", "cli_port", "speaker_port"):
         if not 0 < getattr(cfg, name) < 65536:
             setattr(cfg, name, getattr(Config, name))
     return cfg

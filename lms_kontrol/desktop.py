@@ -386,6 +386,12 @@ class Activity(QObject):
             self.lms_last = now
         self.lms_status = status
 
+    def pause_others(self) -> None:
+        """Pause every other media player that plays (before its sound moves to another output)."""
+        for unique, entry in self._others.items():
+            if entry["status"] == "Playing":
+                self._bus.send(QDBusMessage.createMethodCall(unique, MPRIS_PATH, MPRIS_PLAYER, "Pause"))
+
     def lms_is_active(self) -> bool:
         return protocol.decide_active(self.lms_status, self.lms_since, self.lms_last, list(self._others.values()))
 

@@ -48,6 +48,7 @@ class MainWindow(QMainWindow):
         self.state = QLabel()
         self.state.setEnabled(False)
         self.settings_button = QToolButton(icon=icon("configure"), toolTip=tr("Settings…"), autoRaise=True)
+        self.speaker_button = QToolButton(icon=icon("audio-speakers", "audio-card"), checkable=True, autoRaise=True)
         self.pin = QToolButton(icon=icon("window-pin", "pin"), toolTip=tr("Always on top"), checkable=True,
                                autoRaise=True)
         header = QHBoxLayout()
@@ -56,6 +57,7 @@ class MainWindow(QMainWindow):
         header.addWidget(self.pin)
         header.addStretch()
         header.addWidget(self.state)
+        header.addWidget(self.speaker_button)
         header.addWidget(self.settings_button)
 
         self.tabs = QTabWidget(documentMode=True, movable=True)
@@ -95,6 +97,7 @@ class MainWindow(QMainWindow):
         self.power.clicked.connect(lambda on: app.player.set_power(on))
         self.pin.clicked.connect(app.set_keep_above)
         self.settings_button.clicked.connect(app.open_setup)
+        self.speaker_button.clicked.connect(lambda _checked: app.speaker.toggle())
         app.player.players_changed.connect(self.update_players)
         app.player.changed.connect(self.update_state)
         app.rpc.online_changed.connect(lambda _online: self.update_state())
@@ -115,6 +118,15 @@ class MainWindow(QMainWindow):
         self.update_players()
         self.update_state()
         self.update_pin()
+        self.update_speaker()
+
+    def update_speaker(self) -> None:
+        """Pressed while the player plays this computer's sound; the tool tip says why it is unavailable."""
+        speaker = self.app.speaker
+        _label, tip = self.app.speaker_text()
+        self.speaker_button.setChecked(speaker.active)
+        self.speaker_button.setToolTip(tip)
+        self.speaker_button.setEnabled(speaker.active or not speaker.unavailable())
 
     def update_pin(self) -> None:
         """Docked as a panel the window is always in front, so the button shows that and cannot be changed."""

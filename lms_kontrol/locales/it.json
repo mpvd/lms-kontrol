@@ -116,5 +116,17 @@
  "Linked players": "Lettori collegati",
  "Checked players play in sync with the chosen player:": "I lettori selezionati suonano in sincronia con quello scelto:",
  "No other player is connected.": "Nessun altro lettore è collegato.",
- "{name}  (not connected)": "{name}  (non collegato)"
+ "{name}  (not connected)": "{name}  (non collegato)",
+ "Sound of this computer on {player}": "Audio di questo computer su {player}",
+ "Sound of {host}": "Audio di {host}",
+ "Not available: {reason}": "Non disponibile: {reason}",
+ "missing programs: {names}": "programmi mancanti: {names}",
+ "ffmpeg cannot encode MP3": "ffmpeg non può codificare MP3",
+ "no player chosen": "nessun lettore scelto",
+ "the server cannot be reached": "il server non è raggiungibile",
+ "no free port from {port}": "nessuna porta libera a partire da {port}",
+ "The sound device could not be created": "Impossibile creare il dispositivo audio",
+ "Another output was chosen; {player} is free again": "È stata scelta un'altra uscita; {player} è di nuovo libero",
+ "{player} is being used there; the sound stays on this computer": "{player} è in uso sul posto; l'audio resta su questo computer",
+ "{player} did not fetch the sound – network or firewall?": "{player} non ha prelevato l'audio – rete o firewall?"
 }

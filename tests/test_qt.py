@@ -34,6 +34,16 @@ class WindowTest(unittest.TestCase):
             self.assertEqual(window._custom_specs(), [])     # the built-in My Music tab is never saved
             state = app.mpris_state()
             self.assertEqual(state["PlaybackStatus"], "Stopped")
+            # the speaker button sits left of the settings button and says why it cannot be used
+            from unittest import mock
+            from lms_kontrol import speaker
+            self.assertFalse(window.speaker_button.isChecked())
+            with mock.patch.object(speaker, "missing_tools", return_value=["pw-record"]):
+                window.update_speaker()
+                self.assertFalse(window.speaker_button.isEnabled())
+                self.assertIn("pw-record", window.speaker_button.toolTip())
+                app.speaker.start()                          # refused, nothing started
+                self.assertEqual(app.speaker.state, "off")
             self.assertEqual(app.run_command(["nonsense"])[:5], "error")
             # the settings are a page of the window; Escape leaves them without saving
             results = []
